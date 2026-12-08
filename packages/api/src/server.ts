@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
-import { JsonRpc, createDb, loadEnv, rpcUrlsFromEnv } from "@genlayer-explorer/core";
+import { JsonRpc, createDb, loadEnv, rpcUrlsFromEnv } from "@sentinel-explorer/core";
 import { registerGenLayerRoutes } from "./genlayer.js";
 import { registerRoutes } from "./routes.js";
 import { registerNetworkRoutes } from "./network.js";
@@ -91,7 +91,7 @@ if (existsSync(webDist)) {
 } else {
   fastify.get("/", async () => ({
     status: "explorer not built yet",
-    hint: "run: pnpm --filter @genlayer-explorer/web build",
+    hint: "run: pnpm --filter @sentinel-explorer/web build",
   }));
 }
 

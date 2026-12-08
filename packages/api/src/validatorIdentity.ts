@@ -1,4 +1,4 @@
-import { HEX_ADDRESS } from "@genlayer-explorer/core";
+import { HEX_ADDRESS } from "@sentinel-explorer/core";
 import type { Deps } from "./routes";
 
 /** Attach current cached names without changing the historical receipt or making RPC calls. */

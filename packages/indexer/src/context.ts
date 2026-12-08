@@ -1,5 +1,5 @@
 /** Shared handles for the indexer's loops. */
-import type { DbClient, JsonRpc } from "@genlayer-explorer/core";
+import type { DbClient, JsonRpc } from "@sentinel-explorer/core";
 
 export type Ctx = DbClient & {
   rpc: JsonRpc;

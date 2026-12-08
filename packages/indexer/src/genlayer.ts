@@ -8,7 +8,7 @@ import {
   hex,
   JsonRpc,
   rpcUrlsFromEnv,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 import {
   liveNativeTick,
   persistReceipt,

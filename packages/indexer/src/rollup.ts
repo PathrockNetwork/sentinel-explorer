@@ -6,7 +6,7 @@
  * repair) are not re-folded; they are rare and small.
  */
 import { sql } from "drizzle-orm";
-import { syncState } from "@genlayer-explorer/core";
+import { syncState } from "@sentinel-explorer/core";
 import { sleep, type Ctx } from "./context";
 
 const CHUNK_BLOCKS = 5_000;

@@ -1,5 +1,5 @@
 {
-  "name": "@genlayer-explorer/indexer",
+  "name": "@sentinel-explorer/indexer",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@genlayer-explorer/core": "workspace:*",
+    "@sentinel-explorer/core": "workspace:*",
     "drizzle-orm": "^0.36.4",
     "tsx": "^4.19.2"
   },

@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type pg from "pg";
-import { JsonRpc, hexToNumber, isAddress, isHash, parseBlock, decodeTransfer, type ParsedBlock } from "@genlayer-explorer/core";
+import { JsonRpc, hexToNumber, isAddress, isHash, parseBlock, decodeTransfer, type ParsedBlock } from "@sentinel-explorer/core";
 
 export type Deps = { pool: pg.Pool; rpc: JsonRpc };
 

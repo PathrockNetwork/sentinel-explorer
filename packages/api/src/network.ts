@@ -3,7 +3,7 @@
  */
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
-import { JsonRpc, hexToNumber, redactUrl, rpcUrlsFromEnv } from "@genlayer-explorer/core";
+import { JsonRpc, hexToNumber, redactUrl, rpcUrlsFromEnv } from "@sentinel-explorer/core";
 
 /** Same TTL memo as routes.ts, keyed so parameterised queries cache separately. */
 function memoBy<T>(ttlMs: number, fn: (key: string) => Promise<T>): (key: string) => Promise<T> {

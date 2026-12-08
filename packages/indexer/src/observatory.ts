@@ -7,7 +7,7 @@ import {
   receiptVotes,
   sourceProfile,
   hex,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 import type { Ctx } from "./context";
 import { indexNativeRange } from "./genlayer";
 

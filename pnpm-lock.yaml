@@ -17,7 +17,7 @@ importers:
       '@fastify/static':
         specifier: ^8.0.0
         version: 8.3.0
-      '@genlayer-explorer/core':
+      '@sentinel-explorer/core':
         specifier: workspace:*
         version: link:../core
       fastify:
@@ -73,7 +73,7 @@ importers:
 
   packages/indexer:
     dependencies:
-      '@genlayer-explorer/core':
+      '@sentinel-explorer/core':
         specifier: workspace:*
         version: link:../core
       drizzle-orm:

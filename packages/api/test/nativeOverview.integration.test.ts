@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createDb } from "@genlayer-explorer/core";
+import { createDb } from "@sentinel-explorer/core";
 import Fastify from "fastify";
 import { nativeOverviewActivity } from "../src/nativeOverview";
 import { registerGenLayerRoutes } from "../src/genlayer";

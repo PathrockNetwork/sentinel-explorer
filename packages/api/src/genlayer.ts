@@ -13,7 +13,7 @@ import {
   typedReadArgs,
   typedValue,
   RpcError,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 import { registerObservatoryRoutes } from "./observatory";
 import { nativeOverviewActivity } from "./nativeOverview";
 import { registerDecisionOverview, decisionEvidenceSql, decisionProgress } from "./decisionOverview";

@@ -4,7 +4,7 @@ import {
   GENLAYER_DEPLOYMENT,
   NEW_TRANSACTION,
   createDb,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 import { indexNativeRange } from "../../indexer/src/genlayer";
 import { persistReceipt } from "../../indexer/src/observatory";
 import { registerGenLayerRoutes } from "../src/genlayer";

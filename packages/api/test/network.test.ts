@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import Fastify from "fastify";
-import { JsonRpc } from "@genlayer-explorer/core";
+import { JsonRpc } from "@sentinel-explorer/core";
 import { registerNetworkRoutes } from "../src/network";
 import type pg from "pg";
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });

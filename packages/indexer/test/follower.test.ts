@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { pollFinalized, type Follower } from "../src/follower";
-import type { ParsedBlock } from "@genlayer-explorer/core";
+import type { ParsedBlock } from "@sentinel-explorer/core";
 
 function fixture(head: number | null, finalized: number) {
   const saved: (number | null)[] = [];

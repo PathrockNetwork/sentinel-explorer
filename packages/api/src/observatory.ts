@@ -4,7 +4,7 @@ import {
   HEX_HASH,
   normalizeReceipt,
   explainExecution,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 import type { Deps } from "./routes";
 const fail = (s: string): never => {
   throw Object.assign(new Error(s), { statusCode: 400 });

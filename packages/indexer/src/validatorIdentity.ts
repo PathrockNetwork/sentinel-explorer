@@ -1,4 +1,4 @@
-import { getValidatorMoniker, JsonRpc, rpcUrlsFromEnv } from "@genlayer-explorer/core";
+import { getValidatorMoniker, JsonRpc, rpcUrlsFromEnv } from "@sentinel-explorer/core";
 import { sleep, type Ctx } from "./context";
 
 /** Two concurrent reads, at most twenty wallets per pass; no RPC work in API requests. */

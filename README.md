@@ -28,7 +28,7 @@ EVM and native GenLayer JSON-RPC surfaces.
 ```bash
 pnpm install
 cp .env.example .env            # set DATABASE_URL + RPC_URLS
-pnpm --filter @genlayer-explorer/core db:migrate
+pnpm --filter @sentinel-explorer/core db:migrate
 pnpm dev                        # or build + run under systemd (see deploy/)
 ```
 

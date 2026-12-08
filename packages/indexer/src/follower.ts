@@ -1,4 +1,4 @@
-import type { ParsedBlock } from "@genlayer-explorer/core";
+import type { ParsedBlock } from "@sentinel-explorer/core";
 
 export type Follower = {
   finalized: () => Promise<number>;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import Fastify from "fastify";
 import { encodeIdentityFixture as encode } from "../../core/test/fixtures/validatorIdentity";
-import { createDb } from "@genlayer-explorer/core";
+import { createDb } from "@sentinel-explorer/core";
 import { refreshValidatorIdentities } from "../../indexer/src/validatorIdentity";
 import { registerGenLayerRoutes } from "../src/genlayer";
 import type { Ctx } from "../../indexer/src/context";

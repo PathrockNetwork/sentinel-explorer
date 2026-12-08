@@ -29,7 +29,7 @@ import {
   tokens,
   transactions,
   type ParsedBlock,
-} from "@genlayer-explorer/core";
+} from "@sentinel-explorer/core";
 
 import { CAUGHT_UP_BLOCKS, type Ctx } from "./context";
 import { rollupLoop } from "./rollup";

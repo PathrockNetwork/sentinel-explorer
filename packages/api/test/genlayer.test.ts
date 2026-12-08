@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import Fastify from "fastify";
-import { RpcError } from "@genlayer-explorer/core";
+import { RpcError } from "@sentinel-explorer/core";
 import { registerGenLayerRoutes, boundedMemo } from "../src/genlayer";
 import type { Deps } from "../src/routes";
 const address = "0x" + "12".repeat(20),

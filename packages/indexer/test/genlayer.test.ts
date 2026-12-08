@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { indexNativeRange, nativeTick } from "../src/genlayer";
-import { GENLAYER_DEPLOYMENT, NEW_TRANSACTION } from "@genlayer-explorer/core";
+import { GENLAYER_DEPLOYMENT, NEW_TRANSACTION } from "@sentinel-explorer/core";
 import type { Ctx } from "../src/context";
 const address = "0x" + "12".repeat(20),
   id = "0x" + "ab".repeat(32),
