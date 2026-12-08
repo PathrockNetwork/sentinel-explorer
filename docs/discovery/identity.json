@@ -1,0 +1,138 @@
+{
+  "url": "https://testnet.flop.network",
+  "audited_at": "2026-12-08T20:00:03.342Z",
+  "name": "FLOP Testnet",
+  "specName": "flop-testnet",
+  "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "tokenSymbol": "FLOP",
+  "tokenDecimals": 18,
+  "ss58Prefix": 42,
+  "chain_type": "Live",
+  "node": {
+    "name": "FLOP Node",
+    "version": "1.1.0-4dd8afa11b2",
+    "health": {
+      "peers": 10,
+      "isSyncing": false,
+      "shouldHavePeers": true
+    },
+    "peers": null,
+    "nodeRoles": [
+      "Full"
+    ]
+  },
+  "runtime": {
+    "specName": "flop-testnet",
+    "implName": "flop-node",
+    "specVersion": 16859209,
+    "transactionVersion": 2,
+    "authoringVersion": 1,
+    "stateVersion": 1,
+    "apis": [
+      [
+        "0xdf6acb689907609b",
+        5
+      ],
+      [
+        "0x37e397fc7c91f5e4",
+        2
+      ],
+      [
+        "0x40fe3ad401f8959a",
+        6
+      ],
+      [
+        "0xd2bc9897eed08f15",
+        3
+      ],
+      [
+        "0xf78b278be53f454c",
+        2
+      ],
+      [
+        "0xcbca25e39f142387",
+        2
+      ],
+      [
+        "0x687ad44ad37f03c2",
+        1
+      ],
+      [
+        "0xab3c0572291feb8b",
+        2
+      ],
+      [
+        "0xbc9d89904f5b923f",
+        1
+      ],
+      [
+        "0x37c8bb1350a9a2a8",
+        4
+      ],
+      [
+        "0xf3ff14d5ab527059",
+        3
+      ],
+      [
+        "0xe931714703de2c0c",
+        1
+      ],
+      [
+        "0x4353432ceab01d10",
+        1
+      ],
+      [
+        "0x20d45a29f45d3f09",
+        2
+      ],
+      [
+        "0xfbc577b9d747efd6",
+        1
+      ],
+      [
+        "0x7dc23ff6bf0f15ca",
+        1
+      ],
+      [
+        "0x57a94343705e3410",
+        2
+      ]
+    ]
+  },
+  "finalized": {
+    "height": 1116899,
+    "hash": "0x6ec94d21987b626784c72b6071eed743a8a22de9446cd49f3420d5e237cf1241"
+  },
+  "retention_probes": [
+    {
+      "label": "chain_getBlockHash(1)",
+      "ok": true,
+      "value": "0x33cb4ba72b743fe7d82e581aeac97dd7108b5dfbf87c84a624e943379a33a96e"
+    },
+    {
+      "label": "chain_getBlockHash(1000)",
+      "ok": true,
+      "value": "0x2b520add30ca872346594e2d85d85deeb703c3a423ffd0290707b1e104c83dc1"
+    },
+    {
+      "label": "chain_getBlockHash(100000)",
+      "ok": true,
+      "value": "0x54361b9f58f9966c95ac5454e504e14955e7f5d8012d20bbd6955d7919dea28f"
+    },
+    {
+      "label": "chain_getBlockHash(500000)",
+      "ok": true,
+      "value": "0x679d3f36b5092336dcebeb53db3b20de619c4d292466168c036752835444a091"
+    },
+    {
+      "label": "chain_getBlockHash(1000000)",
+      "ok": true,
+      "value": "0xda012b816872b1ce15e0affb6c07d088723a1ca49b28c80b66d23573dbe61d87"
+    },
+    {
+      "label": "chain_getBlockHash(1116889)",
+      "ok": true,
+      "value": "0xd5b851f8524f814b4a34357ff9c7666589079e5552caa8da9f0838ce3a19943b"
+    }
+  ]
+}
