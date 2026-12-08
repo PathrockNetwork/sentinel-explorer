@@ -1,4 +1,4 @@
-/** Shared GenLayer icon set and decorative page artwork. */
+/** Shared icon set and decorative page artwork. */
 const paths = {
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
   file: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6",
@@ -67,7 +67,16 @@ export function ExplorerHorizon() {
   </svg>;
 }
 
-/** Official GenLayer artwork, with Pathrock operator attribution in the surrounding shell. */
-export function GenLayerWordmark() {
- return <span className="genlayer-wordmark"><img className="gl-logo-light" src="/brand/genlayer-logo-black.svg" alt="GenLayer"/><img className="gl-logo-dark" src="/brand/genlayer-logo-white.svg" alt="GenLayer"/></span>;
+/** Sentinel wordmark: self-contained vector mark (no external artwork). */
+export function SentinelWordmark() {
+  return (
+    <span className="sentinel-wordmark" aria-label="Sentinel">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2.4 20.2 7v10L12 21.6 3.8 17V7L12 2.4Z" stroke="var(--brand)" strokeWidth="1.6" strokeLinejoin="round" />
+        <circle cx="12" cy="11.2" r="3.2" stroke="var(--brand)" strokeWidth="1.6" />
+        <path d="M12 14.4v3.4" stroke="var(--brand)" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+      <b>SENTINEL</b>
+    </span>
+  );
 }

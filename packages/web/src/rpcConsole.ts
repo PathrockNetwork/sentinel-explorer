@@ -1,7 +1,7 @@
-/** Ethereum-compatible JSON-RPC method catalog for the GenLayer RPC console. */
-const PUBLIC_RPCS = ["https://genlayer-rpc.pathrocknetwork.org"];
+/** Substrate JSON-RPC method catalog for the FLOP RPC console (methods verified against the live testnet). */
+const PUBLIC_RPCS = ["https://testnet.flop.network"];
 
-export type ParamKind = "block" | "address" | "hash" | "bool" | "quantity" | "data" | "json" | "uint";
+export type ParamKind = "block" | "hash" | "storageKey" | "bool" | "quantity" | "data" | "json";
 export type ParamSpec = { key: string; label: string; kind: ParamKind; placeholder?: string; hint?: string; optional?: boolean; default?: string };
 export type MethodSpec = {
   /** Catalog id; equals `method` except for presets built on eth_call. */
@@ -19,45 +19,66 @@ export type MethodSpec = {
 
 export { PUBLIC_RPCS };
 export const PUBLIC_RPC = PUBLIC_RPCS[0];
-const POPULAR_METHODS = ["eth_blockNumber", "eth_getBlockByNumber", "eth_getBalance", "eth_getTransactionReceipt", "eth_call", "eth_gasPrice"];
+const POPULAR_METHODS = ["system_chain", "system_properties", "chain_getFinalizedHead", "chain_getBlockHash", "state_getRuntimeVersion", "state_getMetadata"];
 
-const block = (def = "latest"): ParamSpec => ({ key: "block", label: "block", kind: "block", placeholder: def, default: def, hint: "number or latest · safe · finalized" });
-const hash = (hint = "transaction hash"): ParamSpec => ({ key: "hash", label: "hash", kind: "hash", placeholder: "0x… (32 bytes)", hint });
-const address: ParamSpec = { key: "address", label: "address", kind: "address", placeholder: "0x… (20 bytes)" };
-const fullTx: ParamSpec = { key: "full", label: "full transactions", kind: "bool", default: "false", optional: true };
-const tracer: ParamSpec = { key: "tracer", label: "tracer options", kind: "json", default: '{"tracer":"callTracer"}', hint: "JSON object" };
-
+const height: ParamSpec = { key: "height", label: "height", kind: "quantity", default: "", placeholder: "1116826", hint: "decimal block height" };
+const at = (): ParamSpec => ({ key: "at", label: "at block hash", kind: "hash", default: "", placeholder: "0x… (32 bytes)", hint: "empty = latest", optional: true });
+const hash = (label = "block hash"): ParamSpec => ({ key: "hash", label, kind: "hash", placeholder: "0x… (32 bytes)" });
+const key = (): ParamSpec => ({ key: "key", label: "storage key", kind: "storageKey", default: "", placeholder: "0x26aa39…", hint: "0x-prefixed storage key" });
 
 export const RPC_METHODS: MethodSpec[] = [
-  { id: "eth_chainId", group: "Chain", method: "eth_chainId", description: "Chain ID as hex (0x107d = 4221 for GenLayer Bradbury testnet)", params: [] },
-  { id: "net_version", group: "Chain", method: "net_version", description: "Network ID as a decimal string", params: [] },
-  { id: "web3_clientVersion", group: "Chain", method: "web3_clientVersion", description: "Client name and version of the node", params: [] },
-  { id: "eth_blockNumber", group: "Chain", method: "eth_blockNumber", description: "Number of the latest block", params: [] },
-  { id: "eth_syncing", group: "Chain", method: "eth_syncing", description: "Sync status; false when the node is caught up", params: [] },
-  { id: "eth_gasPrice", group: "Chain", method: "eth_gasPrice", description: "Suggested gas price in wei", params: [] },
-  { id: "eth_maxPriorityFeePerGas", group: "Chain", method: "eth_maxPriorityFeePerGas", description: "Suggested priority fee (tip) in wei", params: [] },
-  { id: "eth_feeHistory", group: "Chain", method: "eth_feeHistory", description: "Base fees and gas-used ratios for recent blocks", params: [{ key: "count", label: "block count", kind: "quantity", default: "4", placeholder: "4" }, { ...block(), key: "newest", label: "newest block" }, { key: "percentiles", label: "reward percentiles", kind: "json", default: "[25, 75]", hint: "JSON array" }] },
-  { id: "eth_getBlockByNumber", group: "Blocks", method: "eth_getBlockByNumber", description: "Block by number or tag", params: [block("finalized"), fullTx] },
-  { id: "eth_getBlockByHash", group: "Blocks", method: "eth_getBlockByHash", description: "Block by hash", params: [hash("block hash"), fullTx] },
-  { id: "eth_getBlockTransactionCountByNumber", group: "Blocks", method: "eth_getBlockTransactionCountByNumber", description: "Number of transactions in a block", params: [block()] },
-  { id: "eth_getBlockReceipts", group: "Blocks", method: "eth_getBlockReceipts", description: "All transaction receipts of a block", params: [block("finalized")], note: "Busy blocks return large responses." },
-  { id: "eth_getTransactionByHash", group: "Transactions", method: "eth_getTransactionByHash", description: "Transaction by hash", params: [hash()] },
-  { id: "eth_getTransactionReceipt", group: "Transactions", method: "eth_getTransactionReceipt", description: "Receipt: status, gas used, logs", params: [hash()] },
-  { id: "eth_getTransactionByBlockNumberAndIndex", group: "Transactions", method: "eth_getTransactionByBlockNumberAndIndex", description: "Transaction by block and position", params: [block("finalized"), { key: "index", label: "index", kind: "quantity", default: "0", placeholder: "0" }] },
-  { id: "eth_call", group: "Transactions", method: "eth_call", description: "Execute a read-only call against state", params: [{ ...address, key: "to", label: "to" }, { key: "data", label: "data", kind: "data", default: "0x", placeholder: "0x…", hint: "ABI-encoded calldata" }, { ...address, key: "from", label: "from", optional: true, hint: "optional" }, block()], build: v => [{ ...(v.from ? { from: v.from } : {}), to: v.to, data: v.data }, v.block] },
-  { id: "eth_estimateGas", group: "Transactions", method: "eth_estimateGas", description: "Gas a transaction would use", params: [{ ...address, key: "to", label: "to" }, { key: "data", label: "data", kind: "data", default: "0x", placeholder: "0x…" }, { ...address, key: "from", label: "from", optional: true, hint: "optional" }, { key: "value", label: "value (wei)", kind: "quantity", optional: true, placeholder: "0", hint: "optional" }], build: v => [{ ...(v.from ? { from: v.from } : {}), to: v.to, data: v.data, ...(v.value ? { value: v.value } : {}) }] },
-  { id: "eth_getBalance", group: "Accounts", method: "eth_getBalance", description: "GEN balance of an address, in wei", params: [address, block()] },
-  { id: "eth_getTransactionCount", group: "Accounts", method: "eth_getTransactionCount", description: "Nonce: transactions sent by an address", params: [address, block()] },
-  { id: "eth_getCode", group: "Accounts", method: "eth_getCode", description: "Contract bytecode at an address", params: [address, block()] },
-  { id: "eth_getStorageAt", group: "Accounts", method: "eth_getStorageAt", description: "Raw storage slot of a contract", params: [address, { key: "slot", label: "slot", kind: "quantity", default: "0", placeholder: "0" }, block()] },
-  { id: "eth_getLogs", group: "Logs", method: "eth_getLogs", description: "Event logs matching a filter", params: [{ key: "filter", label: "filter", kind: "json", default: '{"fromBlock":"finalized","toBlock":"finalized"}', hint: "JSON filter object" }], note: "Keep block ranges small; add address and topics to narrow results." },
-  { id: "debug_traceTransaction", group: "Debug/Trace", method: "debug_traceTransaction", description: "Call trace of a transaction", params: [hash(), tracer] },
-  { id: "debug_traceBlockByNumber", group: "Debug/Trace", method: "debug_traceBlockByNumber", description: "Call traces of every transaction in a block", params: [block("finalized"), tracer], note: "Traces of busy blocks are large." },
+  // ── Chain identity ──
+  { id: "system_chain", group: "Chain", method: "system_chain", description: "Chain name (FLOP Testnet)", params: [] },
+  { id: "system_chainType", group: "Chain", method: "system_chainType", description: "Live, Local, Development…", params: [] },
+  { id: "system_properties", group: "Chain", method: "system_properties", description: "Token symbol, decimals, SS58 prefix", params: [] },
+  { id: "system_name", group: "Chain", method: "system_name", description: "Node implementation name", params: [] },
+  { id: "system_version", group: "Chain", method: "system_version", description: "Node version", params: [] },
+  { id: "system_health", group: "Chain", method: "system_health", description: "Peers and sync status", params: [] },
+  { id: "system_peers", group: "Chain", method: "system_peers", description: "Connected peers", params: [] },
+  { id: "system_nodeRoles", group: "Chain", method: "system_nodeRoles", description: "Roles this node plays", params: [] },
+  { id: "rpc_methods", group: "Chain", method: "rpc_methods", description: "Every method this node serves", params: [] },
+  // ── Blocks and finality ──
+  { id: "chain_getBlockHash", group: "Blocks", method: "chain_getBlockHash", description: "Hash of a block height", params: [height] },
+  { id: "chain_getHead", group: "Blocks", method: "chain_getHead", description: "Hash of the best block", params: [] },
+  { id: "chain_getFinalizedHead", group: "Blocks", method: "chain_getFinalizedHead", description: "Hash of the finalized head", params: [] },
+  { id: "chain_getHeader", group: "Blocks", method: "chain_getHeader", description: "Header of a block", params: [hash()] },
+  { id: "chain_getBlock", group: "Blocks", method: "chain_getBlock", description: "Block with its raw extrinsics", params: [hash()] },
+  // ── State and metadata ──
+  { id: "state_getRuntimeVersion", group: "State", method: "state_getRuntimeVersion", description: "Runtime spec/transaction version at a hash", params: [at()] },
+  { id: "state_getMetadata", group: "State", method: "state_getMetadata", description: "Full runtime metadata (large response)", params: [at()], note: "The SCALE metadata behind this explorer's decoding." },
+  { id: "state_getStorage", group: "State", method: "state_getStorage", description: "Storage value at a key", params: [key(), at()] },
+  { id: "state_getStorageAt", group: "State", method: "state_getStorageAt", description: "Storage value at a key, at a block hash", params: [key(), hash("at block hash")] },
+  { id: "state_getStorageHash", group: "State", method: "state_getStorageHash", description: "Blake2 hash of a storage value", params: [key(), at()] },
+  { id: "state_getStorageSize", group: "State", method: "state_getStorageSize", description: "Size of a storage value", params: [key(), at()] },
+  { id: "state_getKeysPaged", group: "State", method: "state_getKeysPaged", description: "Page through storage keys after a prefix", params: [key(), { key: "count", label: "page size", kind: "quantity", default: "10", placeholder: "10" }, { key: "startKey", label: "start key", kind: "storageKey", default: "", placeholder: "optional", optional: true }, at()] },
+  { id: "state_queryStorageAt", group: "State", method: "state_queryStorageAt", description: "Historical values for keys at a hash", params: [{ key: "keys", label: "keys", kind: "json", default: "[]", hint: "JSON array of keys" }, at()] },
+  { id: "state_call", group: "State", method: "state_call", description: "Execute a runtime call at a hash", params: [{ key: "method", label: "call name", kind: "data", default: "0x", placeholder: "0x…" }, { key: "data", label: "call data", kind: "data", default: "0x", placeholder: "0x…" }, at()] },
+  // ── Mempool and payment ──
+  { id: "author_pendingExtrinsics", group: "Mempool", method: "author_pendingExtrinsics", description: "Extrinsics awaiting inclusion", params: [] },
+  { id: "payment_queryInfo", group: "Payment", method: "payment_queryInfo", description: "Weight or fee estimate for an extrinsic", params: [{ key: "ext", label: "extrinsic (hex)", kind: "data", default: "0x", placeholder: "0x…" }, at()] },
+  { id: "payment_queryFeeDetails", group: "Payment", method: "payment_queryFeeDetails", description: "Detailed fee breakdown for an extrinsic", params: [{ key: "ext", label: "extrinsic (hex)", kind: "data", default: "0x", placeholder: "0x…" }, at()] },
+  // ── Archive ──
+  { id: "archive_v1_finalizedHeight", group: "Archive", method: "archive_v1_finalizedHeight", description: "Highest finalized height the archive serves", params: [] },
+  { id: "archive_v1_genesisHash", group: "Archive", method: "archive_v1_genesisHash", description: "Genesis hash", params: [] },
+  { id: "archive_v1_hashByHeight", group: "Archive", method: "archive_v1_hashByHeight", description: "Hash for a height from the archive", params: [height] },
+  { id: "archive_v1_header", group: "Archive", method: "archive_v1_header", description: "Header by hash", params: [hash()] },
+  // ── FLOP compute surface (verified live) ──
+  { id: "hasStation_checkHTLCStatus", group: "FLOP compute", method: "hasStation_checkHTLCStatus", description: "HTLC status (HasStation offchain surface)", params: [{ key: "params", label: "params", kind: "json", default: "[]", hint: "JSON array" }] },
+  { id: "hasStation_getHtlcByHashLock", group: "FLOP compute", method: "hasStation_getHtlcByHashLock", description: "HTLC record by hash lock", params: [{ key: "params", label: "params", kind: "json", default: "[]", hint: "JSON array" }] },
+  { id: "aggregate_statementPath", group: "FLOP compute", method: "aggregate_statementPath", description: "Aggregate statement path", params: [{ key: "params", label: "params", kind: "json", default: "[]", hint: "JSON array" }] },
+  { id: "vk_hash_sp1", group: "FLOP compute", method: "vk_hash_sp1", description: "SP1 verification key hash", params: [] },
+  { id: "vk_hash_risc0", group: "FLOP compute", method: "vk_hash_risc0", description: "RISC Zero verification key hash", params: [] },
+  { id: "vk_hash_groth16", group: "FLOP compute", method: "vk_hash_groth16", description: "Groth16 verification key hash", params: [] },
+  { id: "vk_hash_plonky2", group: "FLOP compute", method: "vk_hash_plonky2", description: "Plonky2 verification key hash", params: [] },
+  { id: "vk_hash_fflonk", group: "FLOP compute", method: "vk_hash_fflonk", description: "FFlonk verification key hash", params: [] },
+  { id: "vk_hash_ultrahonk", group: "FLOP compute", method: "vk_hash_ultrahonk", description: "Ultrahonk verification key hash", params: [] },
+  { id: "vk_hash_ultraplonk", group: "FLOP compute", method: "vk_hash_ultraplonk", description: "Ultraplonk verification key hash", params: [] },
+  { id: "vk_hash_ezkl", group: "FLOP compute", method: "vk_hash_ezkl", description: "EZKL verification key hash", params: [] },
 ];
 
-export const RPC_CATEGORIES: Record<string, string[] | null> = { Popular: null, Chain: ["Chain"], Blocks: ["Blocks"], Transactions: ["Transactions"], Accounts: ["Accounts"], Logs: ["Logs"], "Debug/Trace": ["Debug/Trace"], All: [] };
+export const RPC_CATEGORIES: Record<string, string[] | null> = { Popular: null, Chain: ["Chain"], Blocks: ["Blocks"], State: ["State"], Mempool: ["Mempool"], Payment: ["Payment"], Archive: ["Archive"], "FLOP compute": ["FLOP compute"], All: [] };
 export const findMethod = (id: string | null | undefined) => RPC_METHODS.find(m => m.id === id) ?? null;
-export const methodTitle = (m: MethodSpec) => m.id.startsWith("staking_") ? m.id.slice(8) : m.method;
+export const methodTitle = (m: MethodSpec) => m.method;
 
 export function methodList(category: string, query: string) {
   const q = query.trim().toLowerCase();
@@ -74,7 +95,8 @@ export function normalizeEndpoint(raw: string): { url: string; error?: never } |
   } catch { return { error: "Enter a valid RPC endpoint URL." }; }
 }
 
-const TAGS = ["latest", "finalized", "safe", "earliest", "pending"];
+/** Substrate has no block tags; heights are used directly. */
+const TAGS: string[] = [];
 const toHex = (v: string) => `0x${BigInt(v).toString(16)}`;
 const isNum = (v: string) => /^\d+$/.test(v) || /^0x[0-9a-f]+$/i.test(v);
 
@@ -82,10 +104,9 @@ const isNum = (v: string) => /^\d+$/.test(v) || /^0x[0-9a-f]+$/i.test(v);
 function convert(p: ParamSpec, raw: string): { value: unknown; error?: never } | { error: string; value?: never } {
   const v = raw.trim();
   switch (p.kind) {
-    case "block": return TAGS.includes(v.toLowerCase()) ? { value: v.toLowerCase() } : isNum(v) ? { value: toHex(v) } : { error: `${p.label} must be a block number or one of ${TAGS.join(", ")}.` };
+    case "block": return TAGS.includes(v.toLowerCase()) ? { value: v.toLowerCase() } : isNum(v) ? { value: toHex(v) } : { error: `${p.label} must be a block height or one of ${TAGS.join(", ")}.` };
     case "quantity": return isNum(v) ? { value: toHex(v) } : { error: `${p.label} must be a non-negative integer (decimal or 0x hex).` };
-    case "uint": return /^\d+$/.test(v) && BigInt(v) < 2n ** 64n ? { value: v } : { error: `${p.label} must be a non-negative integer below 2^64.` };
-    case "address": return /^0x[0-9a-fA-F]{40}$/.test(v) ? { value: v } : { error: `${p.label} must be a 0x-prefixed 20-byte address.` };
+    case "storageKey": return /^0x([0-9a-fA-F]{2})*$/.test(v) ? { value: v } : { error: `${p.label} must be 0x-prefixed hex with whole bytes.` };
     case "hash": return /^0x[0-9a-fA-F]{64}$/.test(v) ? { value: v } : { error: `${p.label} must be a 0x-prefixed 32-byte hash.` };
     case "data": return /^0x([0-9a-fA-F]{2})*$/.test(v) ? { value: v } : { error: `${p.label} must be 0x-prefixed hex with whole bytes.` };
     case "bool": return v === "true" || v === "false" ? { value: v === "true" } : { error: `${p.label} must be true or false.` };

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { agoFrom } from "./lib";
 
 export type Appearance = { density: "compact" | "default" | "spacious"; relativeTimes: boolean; reduceMotion: boolean; codeSize: 12 | 14 | 16 };
-export const APPEARANCE_KEY = "genlayer-explorer-appearance";
+export const APPEARANCE_KEY = "sentinel-explorer-appearance";
 export const DEFAULT_APPEARANCE: Appearance = { density: "default", relativeTimes: true, reduceMotion: false, codeSize: 14 };
 export function parseAppearance(raw: string | null): Appearance {
   try {

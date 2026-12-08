@@ -4,7 +4,6 @@
  */
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { identicon } from "../lib";
-import { validatorLogoUrl } from "../api";
 
 export const OK = "var(--ok)";
 export const WARN = "var(--warn)";
@@ -111,50 +110,6 @@ export function Identicon({ address, size = 16 }: { address: string; size?: numb
         <span key={i} style={{ borderRadius: 0.5, background: c }} />
       ))}
     </span>
-  );
-}
-
-/**
- * Validator avatar: the operator's registry logo (served same-origin by the
- * API's logo proxy) with an address-derived identicon as fallback. A logo
- * that fails to load falls back client-side too, so a dead URL never leaves
- * a blank slot.
- */
-export function ValidatorAvatar({
-  id,
-  seed,
-  hasLogo,
-  title,
-  size = 20,
-}: {
-  /** On-chain validator id; null for an unattributed proposer. */
-  id: number | null;
-  /** Identicon seed (auth address or id) for the fallback. */
-  seed: string;
-  hasLogo: boolean;
-  title?: string;
-  size?: number;
-}) {
-  const [failed, setFailed] = useState(false);
-  const showLogo = id !== null && hasLogo && !failed;
-  return showLogo ? (
-    <img
-      src={validatorLogoUrl(id)}
-      alt=""
-      title={title}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size >= 20 ? 5 : 4,
-        flex: "none",
-        objectFit: "cover",
-        background: "var(--panel2)",
-      }}
-    />
-  ) : (
-    <Identicon address={seed} size={size} />
   );
 }
 

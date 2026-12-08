@@ -8,8 +8,6 @@ import "./reference.css";
 import "./readability.css";
 import "./brand.css";
 import "./appearance.css";
-import "./pages/overview.css";
-import "./pages/genlayer-overview.css";
 import "./theme.css";
 import "./sidebar.css";
 import "./responsive.css";

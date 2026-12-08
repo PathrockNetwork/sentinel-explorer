@@ -1,4 +1,4 @@
-/** Typed client for the GenLayer explorer REST API. Shapes mirror packages/api. */
+/** Typed client for the Sentinel Explorer REST API. Shapes mirror packages/api. */
 
 /**
  * Drives which variant every panel renders. `dberror` is synthesised in the
@@ -6,160 +6,230 @@
  */
 export type SystemState = "normal" | "loading" | "empty" | "stopped" | "dberror" | "backfill";
 
-export type Source = "db" | "rpc";
+export type Source = "db";
 
 export type RpcStatus = { url: string; healthy: boolean; benchedUntil: number; lastError: string | null; latencyMs: number | null };
 
+export type IngestionGap = { from_height: number; to_height: number; reason: string; created_at: string };
+
 /** /api/v1/stats — the chain + indexer snapshot every page reads. */
 export type Network = {
-  chain_id: number;
+  genesis: string | null;
   indexed_head: number | null;
   chain_finalized: number | null;
   lag_blocks: number | null;
   indexer_updated_at: string | null;
+  active_rpc: string | null;
   earliest_indexed: number | null;
   earliest_indexed_time: string | null;
+  latest_block_time: string | null;
   blocks_indexed: number;
   backfill_target: number | null;
   backfill_remaining: number | null;
-  latest_block_time: string | null;
-  observed_at: string;
   avg_block_time_ms: number | null;
-  tps: number | null;
   blocks_24h: number;
-  txs_24h: number;
-  gas_price: string | null;
-  rpc: RpcStatus[];
-  epoch: number | null;
-  epoch_delay_period: boolean | null;
-  validators_active: number;
-  validators_total: number;
-  /** Total stake in force this epoch (active set), wei. */
-  total_stake: string;
-  blocks_10m: number;
-  /** Per-minute blocks/txs over the last 30 minutes, oldest first. */
-  recent_minutes: { t: string; blocks: number; txs: number }[];
+  exts_24h: number;
+  events_24h: number;
+  signers_24h: number;
+  gaps: IngestionGap[];
+  recent_minutes: { t: string; blocks: number; exts: number }[];
+  observed_at: string;
+  note: string;
 };
 
 export type Block = {
-  number: number;
+  height: number;
   hash: string;
   parent_hash: string;
-  time: string;
-  miner: string;
-  gas_used: number;
-  gas_limit: number;
-  base_fee_per_gas: string | null;
-  tx_count: number;
-  size: number | null;
-  l1_block_number: number | null;
-  send_count: number | null;
-  send_root: string | null;
+  state_root: string;
+  extrinsics_root: string;
+  timestamp_ms: number | null;
+  time: string | null;
+  spec_version: number;
+  extrinsic_count: number;
+  event_count: number;
+  ingested_at?: string;
 };
 
-export type Tx = {
-  hash: string;
-  block_number: number;
-  tx_index: number;
-  time: string;
-  from: string;
-  to: string | null;
-  contract_address: string | null;
-  value: string;
-  nonce: number;
-  type: number;
-  gas_limit: number;
-  gas_used: number;
-  effective_gas_price: string;
-  fee: string;
-  status: number;
-  method: string | null;
-  input_size: number;
-  log_count: number;
+export type Extrinsic = {
+  height: number;
+  ext_index: number;
+  block_hash: string;
+  time: string | null;
+  section: string;
+  method: string;
+  is_signed: boolean;
+  signer: string | null;
+  signer_pubkey: string | null;
+  signature_type: string | null;
+  tip: string | null;
+  args: Record<string, unknown> | null;
+  success: boolean | null;
 };
 
-export type TokenMeta = { address: string; name: string | null; symbol: string | null; decimals: number | null; standard: string };
-
-export type Transfer = {
-  tx_hash?: string;
-  log_index?: number;
-  logIndex?: number;
-  block_number?: number;
-  time?: string;
-  token: string;
-  from: string;
-  to: string;
-  value: string;
-  standard: "erc20" | "erc721";
-  token_meta: TokenMeta | null;
+export type ChainEvent = {
+  height: number;
+  event_index: number;
+  block_hash: string;
+  time: string | null;
+  section: string;
+  method: string;
+  phase: string | null;
+  ext_index: number | null;
+  data: unknown;
 };
 
-export type TxDetail = {
-  source: Source;
-  tx: {
-    hash: string;
-    pending: boolean;
-    block_number: number | null;
-    block_hash: string | null;
-    tx_index: number | null;
-    time: string | null;
-    confirmations: number | null;
-    from: string;
-    to: string | null;
-    contract_address: string | null;
-    value: string;
-    nonce: number;
-    type: number;
-    gas_limit: number;
-    gas_used: number | null;
-    gas_price: string | null;
-    max_fee_per_gas: string | null;
-    max_priority_fee_per_gas: string | null;
-    effective_gas_price: string | null;
-    fee: string | null;
-    status: number | null;
-    input: string;
-  };
-  transfers: Transfer[];
-  logs: { address: string; topics: string[]; data: string; log_index: number }[];
-};
-
-export type AddressInfo = {
+export type Account = {
   address: string;
-  balance: string;
-  nonce: number;
-  is_contract: boolean;
-  code_size: number;
-  token: (TokenMeta & { first_seen_block: string }) | null;
-  validator: { id: number; name: string | null; logo: string | null; role: "auth" | "beneficiary" } | null;
-  window: { sent: number; received: number; count_cap: number; blocks_proposed: number };
-  transfers: Transfer[];
+  pubkey: string | null;
+  first_seen_height: number | null;
+  last_seen_height: number | null;
+  ext_count: number;
+  nonce: number | null;
+  free: string | null;
+  reserved: string | null;
+  total: string | null;
+  roles: string[] | null;
+  balance_checked_height: number | null;
+  updatedAt?: string;
 };
 
-
-export type MetricsPoint = {
-  t: string;
-  blocks: number;
-  txs: number;
-  tps: number;
-  avg_block_time_ms: number | null;
-  gas_utilization: number | null;
+export type AccountView = {
+  source: Source;
+  account: Account;
+  recent_extrinsics: Extrinsic[];
+  activity: { sent_capped: number; count_cap: number };
+  channels: { payer_channels: number; provider_channels: number; escrow_planck: string };
+  note: string;
 };
 
-export type Metrics = {
-  hours: number;
-  allowed_hours: number[];
-  bucket_secs: number;
-  stats: {
-    blocks: number;
-    txs: number;
-    avg_block_time_ms: number | null;
-    tps: number | null;
-    gas_utilization: number | null;
-    max_txs_in_block: number | null;
-  };
-  series: MetricsPoint[];
-  proposers: { id: number; name: string | null; logo: string | null; n: number; share: number | null }[];
+export type Offer = {
+  id: number;
+  provider: string;
+  model_hash: string | null;
+  terms: Record<string, unknown> | null;
+  signature_valid: boolean | null;
+  signature_type: string | null;
+  expires_at: string | null;
+  source: string;
+  first_observed_at: string;
+  last_observed_at: string;
+};
+
+export type MarketCoverage = {
+  offers_seen: number;
+  providers_advertising: number;
+  models_advertised: number;
+  providers_seen: number;
+  providers_settling: number;
+  channels_opened: number;
+  offers_live: number;
+  last_offer_observed_at: string | null;
+};
+
+export type Provider = {
+  address: string;
+  first_seen_height: number | null;
+  registered_height: number | null;
+  declared_vram_gb: number | null;
+  declared_gpus: number | null;
+  calibration: Record<string, unknown> | null;
+  calibration_height: number | null;
+  status: string;
+  last_offer_at: string | null;
+  settlement_count: number;
+  last_settlement_height: number | null;
+  live_offers?: number;
+};
+
+export type ProviderView = {
+  provider: Provider & { registration: Record<string, unknown> | null; updatedAt: string };
+  offers: Offer[];
+  channels: Channel[];
+  settlements: Settlement[];
+};
+
+export type Model = {
+  model_hash: string;
+  name: string | null;
+  repo: string | null;
+  revision: string | null;
+  precision: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  providers_advertising?: number;
+  live_offers?: number;
+};
+
+export type ModelView = { model: Model; offers: Offer[] };
+
+export type Channel = {
+  channel_id: string;
+  payer: string | null;
+  provider: string | null;
+  model_hash: string | null;
+  opened_height: number | null;
+  opened_at: string | null;
+  escrow_planck: string | null;
+  max_turns: number | null;
+  max_duration_secs: number | null;
+  status: string | null;
+  closed_height: number | null;
+  closed_at: string | null;
+};
+
+export type Settlement = {
+  id?: number;
+  channel_id: string;
+  kind: string;
+  amount_planck: string;
+  height: number;
+  time: string | null;
+  section: string | null;
+  method: string | null;
+};
+
+export type ObservatoryEndpoint = {
+  id: number;
+  label: string;
+  kind: string;
+  url: string;
+  enabled: boolean;
+  probes: number;
+  ok: number;
+  failed: number;
+  uptime_pct: number | null;
+  p_avg_latency: number | null;
+  max_latency: number | null;
+  last_probe: string | null;
+};
+
+export type ObservatoryOverview = {
+  window_hours: number;
+  endpoints: ObservatoryEndpoint[];
+  open_incidents: { id: number; title: string; severity: string; started_at: string; ended_at: string | null; source_url: string | null }[];
+  indexer: { head: number | null; chain_finalized: number | null; lag: number | null; updated_at: string | null };
+  note: string;
+};
+
+export type Observation = {
+  observed_at: string;
+  ok: boolean;
+  latency_ms: number | null;
+  method: string | null;
+  detail: unknown;
+  label: string;
+  kind: string;
+};
+
+export type Report = {
+  id: number;
+  title: string;
+  body: string;
+  entities: { type: string; id: string; label?: string }[] | null;
+  evidence: { kind: string; locator: string; observedAt?: string }[] | null;
+  confidence: string | null;
+  published_at: string;
 };
 
 export type Endpoint = {
@@ -181,35 +251,19 @@ export type EndpointList = {
 };
 
 export type Config = {
-  chain: { name: string; network: string; chain_id: number; currency: { symbol: string; decimals: number } };
-  rpc_endpoints: string[];
-  indexer: { head: string; retain_hours: number; backfill_depth: number; database: string };
-  validator_registry: string;
-  metric_hours: number[];
-  /** What the configured RPC allows; a private node raises these. */
-  features: {
-    full_history: boolean;
-    trace_every: number;
-    gas_replay: boolean;
-    staking_history: boolean;
-    staking_logs_range: number;
-    pipeline: boolean;
+  chain: {
+    name: string;
+    spec_name: string | null;
+    genesis_hash: string | null;
+    currency: { symbol: string; decimals: number };
+    ss58_prefix: number;
   };
+  rpc_endpoints: string[];
+  indexer: { head: string; retain_hours: number; backfill_depth: number | string; database: string };
+  features: { full_history: boolean };
 };
 
-
-export type SearchResult = { type: "block" | "tx" | "address" | "contract" | "contracts" | "consensus"; id: string };
-
-/** Parent-chain context from the latest indexed rollup block. */
-export type Anchor = {
-  latest_l1_block: number | null;
-  latest_l2_block: number | null;
-  latest_time: string | null;
-  send_count: number | null;
-  send_root: string | null;
-  window_blocks: number;
-  blocks_with_l1: number;
-};
+export type SearchResult = { type: "block" | "account" | "channel" | "call"; id: string };
 
 export class ApiError extends Error {
   constructor(
@@ -239,22 +293,50 @@ export const getNetwork = () => get<Network>("/api/v1/stats");
 export const getBlocks = (limit = 25, before?: number) =>
   get<{ source: Source; blocks: Block[] }>(`/api/v1/blocks?limit=${limit}${before ? `&before=${before}` : ""}`);
 export const getBlock = (id: number | string) =>
-  get<{ source: Source; block: Block; txs: Tx[] }>(`/api/v1/blocks/${encodeURIComponent(String(id))}`);
-/** `before` is the "block:index" cursor of the previous page's last row. */
-export const getTransactions = (limit = 25, opts: { before?: string; address?: string } = {}) => {
+  get<{ source: Source; block: Block; extrinsics: Extrinsic[]; events: ChainEvent[] }>(
+    `/api/v1/blocks/${encodeURIComponent(String(id))}`,
+  );
+/** `before` is the "height:extIndex" cursor of the previous page's last row. */
+export const getExtrinsics = (limit = 25, opts: { before?: string; signer?: string; section?: string; method?: string } = {}) => {
   const q = new URLSearchParams({ limit: String(limit) });
   if (opts.before) q.set("before", opts.before);
-  if (opts.address) q.set("address", opts.address);
-  return get<{ source: Source; txs: Tx[] }>(`/api/v1/txs?${q}`);
+  if (opts.signer) q.set("signer", opts.signer);
+  if (opts.section) q.set("section", opts.section);
+  if (opts.method) q.set("method", opts.method);
+  return get<{ source: Source; extrinsics: Extrinsic[] }>(`/api/v1/extrinsics?${q}`);
 };
-export const getTransaction = (hash: string) => get<TxDetail>(`/api/v1/txs/${encodeURIComponent(hash)}`);
-export const getAnchor = () => get<Anchor>("/api/v1/anchor");
-export const getAddress = (address: string) => get<AddressInfo>(`/api/v1/address/${encodeURIComponent(address)}`);
-export const getMetrics = (hours = 24) => get<Metrics>(`/api/v1/metrics?hours=${hours}`);
+export const getExtrinsic = (height: number, extIndex: number) =>
+  get<{ source: Source; extrinsic: Extrinsic; events: ChainEvent[] }>(
+    `/api/v1/extrinsics/${encodeURIComponent(`${height}:${extIndex}`)}`,
+  );
+export const getEvents = (limit = 25, opts: { before?: string; section?: string; method?: string; signer?: string } = {}) => {
+  const q = new URLSearchParams({ limit: String(limit) });
+  if (opts.before) q.set("before", opts.before);
+  if (opts.section) q.set("section", opts.section);
+  if (opts.method) q.set("method", opts.method);
+  if (opts.signer) q.set("signer", opts.signer);
+  return get<{ source: Source; events: ChainEvent[] }>(`/api/v1/events?${q}`);
+};
+export const getAccount = (address: string) => get<AccountView>(`/api/v1/accounts/${encodeURIComponent(address)}`);
+export const getMarket = () => get<{ coverage: MarketCoverage; offers: Offer[]; note: string }>("/api/v1/compute/market");
+export const getProviders = (limit = 25) => get<{ providers: Provider[]; note: string }>(`/api/v1/compute/providers?limit=${limit}`);
+export const getProvider = (address: string) => get<ProviderView>(`/api/v1/compute/providers/${encodeURIComponent(address)}`);
+export const getModels = (limit = 25) => get<{ models: Model[]; note: string }>(`/api/v1/compute/models?limit=${limit}`);
+export const getModel = (hash: string) => get<ModelView>(`/api/v1/compute/models/${encodeURIComponent(hash)}`);
+export const getChannels = (limit = 25, status?: string) =>
+  get<{ channels: Channel[]; note: string }>(`/api/v1/channels?limit=${limit}${status ? `&status=${status}` : ""}`);
+export const getChannel = (id: string) =>
+  get<{ channel: Channel; settlements: Settlement[]; note: string }>(`/api/v1/channels/${encodeURIComponent(id)}`);
+export const getSettlements = (limit = 25, kind?: string) =>
+  get<{ settlements: Settlement[]; note: string }>(`/api/v1/settlements?limit=${limit}${kind ? `&kind=${kind}` : ""}`);
+export const getObservatory = (hours = 24) => get<ObservatoryOverview>(`/api/v1/observatory/overview?hours=${hours}`);
+export const getObservatoryHistory = (endpoint: number, hours = 24, limit = 100) =>
+  get<{ window_hours: number; observations: Observation[] }>(
+    `/api/v1/observatory/history?endpoint=${endpoint}&hours=${hours}&limit=${limit}`,
+  );
+export const getIncidents = (openOnly = true) => get<{ incidents: unknown[]; open_only: boolean }>(`/api/v1/incidents${openOnly ? "" : "?open=false"}`);
+export const getReports = () => get<{ reports: Report[] }>("/api/v1/reports");
+export const getReport = (id: number) => get<{ report: Report; note: string }>(`/api/v1/reports/${id}`);
 export const getEndpoints = () => get<EndpointList>("/api/v1/endpoints");
 export const getConfig = () => get<Config>("/api/v1/config");
 export const search = (q: string) => get<SearchResult>(`/api/v1/search?q=${encodeURIComponent(q)}`);
-
-/** Same-origin logo URL for a validator (the API proxies and caches the registry logo). */
-export const validatorLogoUrl = (id: number) => `/api/v1/validators/${id}/logo`;
-

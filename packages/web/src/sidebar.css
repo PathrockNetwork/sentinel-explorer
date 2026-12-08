@@ -1,4 +1,4 @@
-/* Direct Overview navigation with category menus in the current GenLayer theme. */
+/* Direct Overview navigation with category menus in the Sentinel theme. */
 .explorer-app { --sidebar-width: 244px; }
 .explorer-app .side {
   display: flex; flex-direction: column; gap: 0;
@@ -8,7 +8,7 @@
 }
 .explorer-app .side > * { flex-shrink: 0; }
 .explorer-app .side .brand-lockup { margin: 0; padding: 0 0 6px; gap: 7px; align-items: center; }
-.explorer-app .side .genlayer-wordmark img { width: 154px; }
+/* wordmark sizing handled in brand.css (.sentinel-wordmark) */
 .explorer-app .side .secret-explorer-label { margin-left: 0; font-size: 10px; letter-spacing: .2em; }
 .explorer-app .side .brand-by { margin: 4px 0 0; padding-bottom: 14px; font-size: 11px; text-align: center; }
 .explorer-app .side nav { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; margin: 0 0 20px; gap: 6px; }

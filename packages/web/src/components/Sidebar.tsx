@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { ExplorerIcon, GenLayerWordmark } from "./ExplorerBrand";
+import { ExplorerIcon, SentinelWordmark } from "./ExplorerBrand";
 
 export const NAV = [
   { id: "overview", label: "Overview", icon: "grid" },
-  { id: "contracts", label: "Contracts", icon: "file" },
-  { id: "consensus", label: "Contract decisions", icon: "consensus" },
-  { id: "validators", label: "Validators", icon: "shield" },
-  { id: "staking", label: "Staking", icon: "transfer" },
+  { id: "market", label: "Compute market", icon: "database" },
+  { id: "providers", label: "Miners", icon: "shield" },
+  { id: "models", label: "Models", icon: "file" },
+  { id: "channels", label: "Sessions", icon: "consensus" },
   { id: "blocks", label: "Blocks", icon: "block" },
-  { id: "transactions", label: "Transactions", icon: "transfer" },
+  { id: "extrinsics", label: "Extrinsics", icon: "transfer" },
+  { id: "events", label: "Events", icon: "code" },
+  { id: "observatory", label: "Observatory", icon: "rpc" },
+  { id: "reports", label: "Intelligence reports", icon: "trendUp" },
   { id: "endpoints", label: "Network", icon: "back" },
   { id: "rpc", label: "RPC Console", icon: "rpc" },
   { id: "api", label: "API Reference", icon: "code" },
@@ -18,21 +21,24 @@ export const NAV = [
 export type PageId = typeof NAV[number]["id"];
 
 const CATEGORIES = [
-  { id: "intelligence", label: "Intelligence", icon: "database", pages: ["contracts", "consensus"] },
-  { id: "consensus", label: "Consensus", icon: "shield", pages: ["validators", "staking"] },
-  { id: "chain", label: "Chain", icon: "block", pages: ["blocks", "transactions", "endpoints"] },
+  { id: "compute", label: "Compute", icon: "database", pages: ["market", "providers", "models", "channels"] },
+  { id: "chain", label: "Chain", icon: "block", pages: ["blocks", "extrinsics", "events", "endpoints"] },
+  { id: "intelligence", label: "Intelligence", icon: "trendUp", pages: ["observatory", "reports"] },
   { id: "developers", label: "Developers", icon: "code", pages: ["rpc", "api", "settings"] },
 ] as const;
 type Category = typeof CATEGORIES[number];
 type CategoryId = Category["id"];
 const DESCRIPTIONS: Record<PageId, string> = {
-  overview: "Network and contract activity at a glance",
-  contracts: "Discover deployed intelligent contracts",
-  consensus: "Follow contract execution and decisions",
-  validators: "Validator identities and participation",
-  staking: "Stake and manage delegations",
+  overview: "Network activity and coverage at a glance",
+  market: "Signed offers and measured market coverage",
+  providers: "Miner identities and settlement activity",
+  models: "Advertised model catalog",
+  channels: "Session economics: escrow and settlement",
   blocks: "Browse finalized blocks",
-  transactions: "Inspect transactions and address activity",
+  extrinsics: "Decoded calls, filterable",
+  events: "Decoded events, filterable",
+  observatory: "Service health from our own probes",
+  reports: "Evidence-linked investigations",
   endpoints: "RPC endpoints and network health",
   rpc: "Run read-only RPC requests",
   api: "Explore the public REST API",
@@ -189,7 +195,7 @@ export function Sidebar({ page, go, mobileOpen, onNavigate }: {
       <button type="button" className="sidebar-close" aria-label="Close navigation" onClick={onNavigate}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
-      <div className="brand-lockup secret-brand-lockup"><GenLayerWordmark/><span className="secret-explorer-label">EXPLORER</span></div>
+      <div className="brand-lockup secret-brand-lockup"><SentinelWordmark/><span className="secret-explorer-label">EXPLORER</span></div>
       <div className="brand-by">by Pathrock Network</div>
       <nav aria-label="Primary navigation" onScroll={() => { if (!compact) setOpenCategory(null); }}>
         <a data-nav-root href="#/overview" className={page === "overview" ? "active" : undefined}

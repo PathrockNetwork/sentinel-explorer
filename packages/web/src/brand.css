@@ -1,4 +1,4 @@
-/* GenLayer visual language on the shared Pathrock explorer layout.
+/* Sentinel visual language on the shared Pathrock explorer layout.
    Keep the explorer's accessible type scale and semantic data colors. */
 body {
   background-image: none;
@@ -250,3 +250,13 @@ body {
 .gen-bars {
   fill: var(--chart);
 }
+
+/* Sentinel wordmark (self-contained vector + label). */
+.sentinel-wordmark { display: inline-flex; align-items: center; gap: 8px; }
+.sentinel-wordmark b {
+  font: 700 15px/1 "Inter Variable", Inter, system-ui, sans-serif;
+  letter-spacing: .18em;
+  color: var(--tx);
+}
+.explorer-app .side .sentinel-wordmark b { font-size: 16px; }
+.mobile-header-brand .sentinel-wordmark svg { width: 20px; height: 20px; }

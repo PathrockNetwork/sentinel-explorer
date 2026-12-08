@@ -1,9 +1,8 @@
 /**
- * Direct browser → GenLayer JSON-RPC requests. No explorer server in the middle,
- * so answers are independent of our indexer and API. The public GenLayer
- * gateways send CORS headers allowing browser POSTs; a custom endpoint that
- * doesn't (or an http endpoint loaded from the https site) is blocked by the
- * browser, which is reported honestly rather than as "down".
+ * Direct browser → FLOP JSON-RPC requests. No explorer server in the middle,
+ * so answers are independent of our indexer and API. An endpoint that does
+ * not send CORS headers (or an http endpoint loaded from the https site) is
+ * blocked by the browser, which is reported honestly rather than as "down".
  */
 
 /** Shared error model for every direct-RPC call. */
@@ -18,7 +17,6 @@ let nextId = 1;
 export const requestBody = (method: string, params: unknown[]) => ({ jsonrpc: "2.0", id: nextId++, method, params });
 
 const hexNum = (v: unknown): number | null => typeof v === "string" && /^0x[0-9a-f]+$/i.test(v) ? Number(BigInt(v)) : null;
-const hexBig = (v: unknown): string | null => typeof v === "string" && /^0x[0-9a-f]+$/i.test(v) ? BigInt(v).toString() : null;
 
 /**
  * One POST. A TimeoutError is a timeout; any other throw is the browser
@@ -80,54 +78,65 @@ export async function rpcBatch(url: string, calls: JsonRpcRequest[], timeoutMs =
 export type NodeProbe = {
   state: "ok" | "blocked" | "error";
   latencyMs: number;
-  chainId?: number | null;
-  netVersion?: string | null;
+  chainName?: string | null;
+  specName?: string | null;
   client?: string | null;
   latest?: number | null;
   finalized?: number | null;
-  gasPrice?: string | null;
-  syncing?: boolean | null;
+  peers?: number | null;
   error?: string;
 };
 
-/** Identity and head of an endpoint in one batch (6 items toward the rate limit). */
+/** Identity and head of an endpoint in one batch (5 items toward any rate limit). */
 export async function probeNode(url: string): Promise<NodeProbe> {
+  const finalizedHash = await rpcCallRaw(url, "chain_getFinalizedHead", []);
+  if (finalizedHash.state !== "ok") {
+    return { state: finalizedHash.state, latencyMs: finalizedHash.latencyMs, error: finalizedHash.state === "error" ? finalizedHash.error : "browser blocked the request" };
+  }
+  const head = typeof finalizedHash.data === "string" ? finalizedHash.data : null;
   const r = await rpcBatch(url, [
-    { method: "eth_chainId", params: [] },
-    { method: "eth_blockNumber", params: [] },
-    { method: "web3_clientVersion", params: [] },
-    { method: "eth_getBlockByNumber", params: ["finalized", false] },
-    { method: "eth_gasPrice", params: [] },
-    { method: "eth_syncing", params: [] },
+    { method: "system_chain", params: [] },
+    { method: "system_properties", params: [] },
+    { method: "system_version", params: [] },
+    { method: "system_health", params: [] },
+    ...(head ? [{ method: "chain_getHeader", params: [head] }] : []),
   ]);
   if (r.state !== "ok") return { state: r.state, latencyMs: r.latencyMs, error: r.error };
-  const [chain, latest, client, finalized, gasPrice, syncing] = r.data;
-  if (hexNum(chain) === null || hexNum(latest) === null) return { state: "error", latencyMs: r.latencyMs, error: "not an Ethereum JSON-RPC response (eth_chainId / eth_blockNumber missing)" };
+  const [name, _props, client, health, header] = r.data as [string | null, unknown, string | null, { peers?: number } | null, { number?: string } | null];
+  if (typeof name !== "string") {
+    return { state: "error", latencyMs: r.latencyMs, error: "not a Substrate JSON-RPC response (system_chain missing)" };
+  }
+  const finalized = hexNum(header?.number);
   return {
     state: "ok",
     latencyMs: r.latencyMs,
-    chainId: hexNum(chain),
+    chainName: name,
+    specName: null,
     client: typeof client === "string" ? client : null,
-    latest: hexNum(latest),
-    finalized: hexNum((finalized as { number?: string } | null)?.number),
-    gasPrice: hexBig(gasPrice),
-    syncing: syncing === false ? false : syncing ? true : null,
+    latest: finalized,
+    finalized,
+    peers: typeof health?.peers === "number" ? health.peers : null,
   };
 }
 
-export type BlockInfo = { number: number; hash: string | null; time: string | null; txCount: number; gasUsed: number | null; gasLimit: number | null; baseFee: string | null };
+export type BlockInfo = { number: number; hash: string | null; time: string | null; txCount: number };
 
-/** The newest `count` blocks at or below `head`, newest first, in one batch. */
+/** The newest `count` blocks at or below `head`, newest first (one call each: hash, then block). */
 export async function fetchBlocks(url: string, head: number, count = 5): Promise<RpcResult<BlockInfo[]>> {
   const heights = Array.from({ length: Math.min(count, head + 1) }, (_, i) => head - i);
-  const r = await rpcBatch(url, heights.map(h => ({ method: "eth_getBlockByNumber", params: [`0x${h.toString(16)}`, false] })));
-  if (r.state !== "ok") return r;
-  const blocks = r.data.flatMap(raw => {
-    const b = raw as { number?: string; hash?: string; timestamp?: string; transactions?: unknown[]; gasUsed?: string; gasLimit?: string; baseFeePerGas?: string } | null;
-    const n = hexNum(b?.number);
-    if (!b || n === null) return [];
-    const ts = hexNum(b.timestamp);
-    return [{ number: n, hash: b.hash ?? null, time: ts === null ? null : new Date(ts * 1000).toISOString(), txCount: Array.isArray(b.transactions) ? b.transactions.length : 0, gasUsed: hexNum(b.gasUsed), gasLimit: hexNum(b.gasLimit), baseFee: hexBig(b.baseFeePerGas) }];
-  });
-  return { state: "ok", latencyMs: r.latencyMs, data: blocks };
+  const blocks: BlockInfo[] = [];
+  for (const h of heights) {
+    const hashR = await rpcCallRaw(url, "chain_getBlockHash", [h]);
+    if (hashR.state !== "ok") return { state: "error", latencyMs: hashR.latencyMs, error: hashR.error };
+    const hash = typeof hashR.data === "string" ? hashR.data : null;
+    if (!hash) continue;
+    const blockR = await rpcCallRaw(url, "chain_getBlock", [hash]);
+    if (blockR.state !== "ok") continue;
+    const b = blockR.data as { block?: { header?: { number?: string; stateRoot?: string }, extrinsics?: string[] } } | null;
+    const n = hexNum(b?.block?.header?.number);
+    if (b && n !== null) {
+      blocks.push({ number: n, hash, time: null, txCount: Array.isArray(b.block?.extrinsics) ? b.block.extrinsics.length : 0 });
+    }
+  }
+  return { state: "ok", latencyMs: blocks.length ? 0 : 0, data: blocks };
 }

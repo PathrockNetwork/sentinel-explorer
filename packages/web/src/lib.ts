@@ -203,9 +203,9 @@ export function duration(seconds: number | null): string {
   return `${m}m ${s % 60}s`;
 }
 
-/* ── GenLayer / EVM formatting ────────────────────────────────────────────── */
+/* ── FLOP formatting ───────────────────────────────────────────────────────── */
 
-/** Wei-like integer string → decimal string with `decimals`, trimmed, grouped. */
+/** Planck integer string → decimal display with `decimals`, trimmed, grouped. */
 export function formatUnits(value: string | null | undefined, decimals = 18, maxFraction = 6): string {
   if (value === null || value === undefined || !/^-?\d+$/.test(value)) return "—";
   const v = BigInt(value);
@@ -219,61 +219,13 @@ export function formatUnits(value: string | null | undefined, decimals = 18, max
   return `${neg ? "-" : ""}${wholeStr}${frac ? `.${frac}` : ""}`;
 }
 
-/** "42" or "1.5" GEN → wei string (no decimals libraries on purpose). */
-export function parseGEN(amount: string): string {
-  const clean = amount.trim();
-  if (!/^\d*(\.\d*)?$/.test(clean) || clean === "" || clean === ".") throw new Error("Enter a valid GEN amount");
-  const [whole = "0", frac = ""] = clean.split(".");
-  if (frac.length > 18) throw new Error("Too many decimal places");
-  return (BigInt(whole + frac.padEnd(18, "0"))).toString();
+/** Planck integer string → "1,613.48 FLOP" (18 decimals). */
+export const flop = (planck: string | null | undefined, maxFraction = 4) =>
+  planck == null ? "—" : `${formatUnits(planck, 18, maxFraction)} FLOP`;
+
+/** Compact FLOP: "2,214,658,182" → "2.21B FLOP". */
+export function flopCompact(planck: string | null | undefined): string {
+  if (!planck || !/^\d+$/.test(planck)) return "—";
+  const v = Number(BigInt(planck) / 10n ** 12n) / 1e6;
+  return `${v.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 })} FLOP`;
 }
-export const gen = (wei: string | null | undefined, maxFraction = 4) => (wei == null ? "—" : `${formatUnits(wei, 18, maxFraction)} GEN`);
-
-/** Compact GEN: "2,214,658,182 GEN" → "2.21B GEN". */
-export function monCompact(wei: string | null | undefined): string {
-  if (!wei || !/^\d+$/.test(wei)) return "—";
-  const v = Number(BigInt(wei) / 10n ** 12n) / 1e6;
-  return `${v.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 })} GEN`;
-}
-
-/** Gas price in gwei. */
-export const gwei = (wei: string | null | undefined, digits = 2) => (wei ? `${formatUnits(wei, 9, digits)} gwei` : "—");
-
-
-/**
- * Well-known 4-byte selectors. A name here is a guess from the selector alone
- * (collisions exist), so the UI shows it as a label, never as decoded intent.
- */
-const SELECTORS: Record<string, string> = {
-  "0xa9059cbb": "transfer",
-  "0x23b872dd": "transferFrom",
-  "0x095ea7b3": "approve",
-  "0xd0e30db0": "deposit",
-  "0x2e1a7d4d": "withdraw",
-  "0x38ed1739": "swapExactTokensForTokens",
-  "0x7ff36ab5": "swapExactETHForTokens",
-  "0x18cbafe5": "swapExactTokensForETH",
-  "0x3593564c": "execute",
-  "0x5ae401dc": "multicall",
-  "0xac9650d8": "multicall",
-  "0x1fad948c": "handleOps",
-  "0x765e827f": "handleOps",
-  "0x40c10f19": "mint",
-  "0x42966c68": "burn",
-  "0xa694fc3a": "stake",
-  "0x2e17de78": "unstake",
-  "0x4e71d92d": "claim",
-  "0xb6b55f25": "deposit",
-  "0x6a761202": "execTransaction",
-  "0xf2fde38b": "transferOwnership",
-};
-
-export function methodLabel(method: string | null | undefined, inputSize = 0, to: string | null = "0x"): string {
-  if (!to) return "Create";
-  if (to === "0x0000000000000000000000000000000000001000" && method && !SELECTORS[method]) return "Staking";
-  if (!method) return inputSize ? "Call" : "Transfer";
-  return SELECTORS[method] ?? method;
-}
-
-export const isAddr = (s: string) => /^0x[0-9a-fA-F]{40}$/.test(s);
-export const isTxHash = (s: string) => /^0x[0-9a-fA-F]{64}$/.test(s);
