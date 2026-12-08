@@ -7,7 +7,7 @@ function fixture(head: number | null, finalized: number) {
   const ctx: Follower = {
     finalized: vi.fn(async () => finalized), head: () => head,
     setHead: n => { head = n; }, setFinalized: vi.fn(),
-    fetch: vi.fn(async numbers => numbers.map(number => ({ block: { number } } as ParsedBlock))),
+    fetch: vi.fn(async numbers => numbers.map(number => ({ height: number } as ParsedBlock))),
     persist: vi.fn(async () => {}), saveState: vi.fn(async () => { saved.push(head); }),
     stopping: () => false, batchSize: 2,
   };

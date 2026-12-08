@@ -358,6 +358,11 @@ export class SubstrateChain {
     return hex;
   }
 
+  /** Metadata hex already fetched for a specVersion (null if not fetched yet). */
+  metadataHexFor(specVersion: number): string | undefined {
+    return this.metadataHex.get(specVersion);
+  }
+
   /** Decode bundle for a runtime, rebuilt when the specVersion changes. */
   async runtimeBundle(info: RuntimeInfo): Promise<Runtime> {
     if (this.runtime?.specVersion === info.specVersion) return this.runtime;

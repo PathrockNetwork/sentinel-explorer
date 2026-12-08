@@ -22,7 +22,7 @@ export async function pollFinalized(ctx: Follower): Promise<void> {
     const numbers = Array.from({ length: Math.min(ctx.batchSize, finalized - head) }, (_, i) => head + 1 + i);
     for (const block of await ctx.fetch(numbers)) {
       await ctx.persist(block);
-      ctx.setHead(block.block.number);
+      ctx.setHead(block.height);
     }
     await ctx.saveState();
   }

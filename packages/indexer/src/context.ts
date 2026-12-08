@@ -1,8 +1,9 @@
 /** Shared handles for the indexer's loops. */
-import type { DbClient, JsonRpc } from "@sentinel-explorer/core";
+import type { DbClient, JsonRpc, SubstrateChain } from "@sentinel-explorer/core";
 
 export type Ctx = DbClient & {
   rpc: JsonRpc;
+  chain: SubstrateChain;
   log: (msg: string, extra?: Record<string, unknown>) => void;
   stopping: () => boolean;
   /** Newest block ingested by the follower, and the chain's finalized height. */
