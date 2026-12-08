@@ -1,0 +1,27 @@
+[Unit]
+Description=GenLayer Bradbury explorer indexer
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=pathrock
+Group=pathrock
+Type=simple
+WorkingDirectory=/opt/pathrock/explorers/genlayer-bradbury/current/packages/indexer
+EnvironmentFile=/etc/opt/pathrock/genlayer-bradbury.env
+Environment=PATH=/opt/pathrock/runtime/node/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HOME=/opt/pathrock/runtime/home
+ExecStart=/opt/pathrock/runtime/node/bin/node --import tsx src/index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=genlayer-bradbury-indexer
+
+[Install]
+WantedBy=multi-user.target

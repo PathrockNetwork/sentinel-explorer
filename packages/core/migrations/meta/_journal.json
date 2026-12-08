@@ -1,0 +1,48 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1769000000000,
+      "tag": "0000_genlayer_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1793106000000,
+      "tag": "0001_intelligent_contracts",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793146500000,
+      "tag": "0002_contract_observatory",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1793577600000,
+      "tag": "0003_validator_identities",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793664000000,
+      "tag": "0004_validator_staking",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1794576000000,
+      "tag": "0005_receipt_refresh_index",
+      "breakpoints": true
+    }
+  ]
+}
