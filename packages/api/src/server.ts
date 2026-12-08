@@ -1,5 +1,5 @@
 /**
- * GenLayer Explorer — Fastify REST API + explorer host.
+ * Sentinel Explorer — Fastify REST API + explorer host.
  * Serves the React app (packages/web/dist) at "/" and JSON at "/api/v1/*".
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -8,26 +8,23 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { JsonRpc, createDb, loadEnv, rpcUrlsFromEnv } from "@sentinel-explorer/core";
-import { registerGenLayerRoutes } from "./genlayer.js";
 import { registerRoutes } from "./routes.js";
 import { registerNetworkRoutes } from "./network.js";
-import { registerStakingRoutes, registerStakingConsoleRoute } from "./staking.js";
+import { registerObservatoryRoutes } from "./observatory.js";
+import { registerComputeRoutes } from "./compute.js";
 import { registerResponseCache, assetCacheControl } from "./responseCache.js";
 
 loadEnv();
 
-const PORT = Number(process.env.API_PORT ?? 3005);
-/**
- * Loopback by default: the host has a public IP and no firewall, so the API
- * is only published through the Caddy facade (deploy/Caddyfile.monad).
- */
+const PORT = Number(process.env.API_PORT ?? 3006);
+/** Loopback by default: nginx is the public reverse proxy, never this port. */
 const HOST = process.env.API_HOST ?? "127.0.0.1";
 
 const { pool } = createDb();
 // The API's reads are interactive and bursty; it gets its own smaller budget
 // so the indexer (separate process, separate bucket) keeps the larger share
-// of the gateway's ~50 req/s per-IP limit.
-const rpc = new JsonRpc(rpcUrlsFromEnv(), Number(process.env.API_RPC_RPS ?? 15));
+// of the public RPC's per-IP limit.
+const rpc = new JsonRpc(rpcUrlsFromEnv(), Number(process.env.API_RPC_RPS ?? 10));
 const fastify = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" }, trustProxy: true });
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -56,15 +53,14 @@ fastify.addHook("onSend", async (req, reply, payload) => {
 fastify.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
   req.log.error({ err }, "request failed");
   const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 502;
-  reply.code(status).send({ error: status === 502 ? "upstream RPC or database unavailable" : err.message });
+  reply.code(status).send({ error: status === 502 ? "database unavailable" : err.message });
 });
 
 registerResponseCache(fastify);
 registerRoutes(fastify, { pool, rpc });
 registerNetworkRoutes(fastify, { pool, rpc });
-registerStakingRoutes(fastify, { pool, rpc });
-registerStakingConsoleRoute(fastify, { pool, rpc });
-registerGenLayerRoutes(fastify, { pool, rpc });
+registerObservatoryRoutes(fastify, { pool, rpc });
+registerComputeRoutes(fastify, { pool, rpc });
 
 /** Which web bundle is deployed, so long-lived tabs can offer a reload. */
 const deployedWeb = (() => {
@@ -75,12 +71,17 @@ const deployedWeb = (() => {
     return null;
   }
 })();
+
 fastify.get("/api/v1/version", async () => ({ web: deployedWeb }));
 
 if (existsSync(webDist)) {
   await fastify.register(fastifyStatic, {
-    root: webDist, prefix: "/", cacheControl: false,
-    setHeaders: (res, file) => { res.setHeader("cache-control", assetCacheControl(file)); },
+    root: webDist,
+    prefix: "/",
+    cacheControl: false,
+    setHeaders: (res, file) => {
+      res.setHeader("cache-control", assetCacheControl(file));
+    },
   });
   fastify.setNotFoundHandler((req, reply) => {
     if (req.method === "GET" && !req.url.startsWith("/api/") && req.url !== "/health") {
@@ -109,7 +110,7 @@ process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
 fastify
   .listen({ port: PORT, host: HOST })
-  .then(() => fastify.log.info(`genlayer explorer API on http://${HOST}:${PORT}`))
+  .then(() => fastify.log.info(`sentinel explorer API on http://${HOST}:${PORT}`))
   .catch((err) => {
     fastify.log.error(err);
     process.exit(1);

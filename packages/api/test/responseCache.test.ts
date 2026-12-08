@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import Fastify from "fastify";
 import { registerResponseCache, assetCacheControl } from "../src/responseCache";
 
-const route = "/api/v1/contracts";
+const route = "/api/v1/compute/market";
 describe("bounded public response cache", () => {
   it("expires snapshots, isolates filters and honors explicit revalidation", async () => {
     let now = 1000, calls = 0;
@@ -80,10 +80,10 @@ describe("bounded public response cache", () => {
   });
   it("leaves live reads, search, health, version and non-GET requests uncached", async () => {
     let calls = 0; const app = Fastify(); registerResponseCache(app);
-    for (const path of ["/api/v1/contracts/:address/read", "/api/v1/search", "/api/v1/version", "/health"]) app.get(path, async () => ({ calls: ++calls }));
+    for (const path of ["/api/v1/compute/market/:address/read", "/api/v1/search", "/api/v1/version", "/health"]) app.get(path, async () => ({ calls: ++calls }));
     app.post(route, async () => ({ calls: ++calls }));
     try {
-      for (const url of ["/api/v1/contracts/0xabc/read", "/api/v1/search", "/api/v1/version", "/health"]) {
+      for (const url of ["/api/v1/compute/market/0xabc/read", "/api/v1/search", "/api/v1/version", "/health"]) {
         const a = await app.inject(url), b = await app.inject(url);
         expect(b.json().calls).toBe(a.json().calls + 1); expect(b.headers["x-explorer-cache"]).toBeUndefined();
       }
