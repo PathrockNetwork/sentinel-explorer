@@ -1,5 +1,5 @@
 [Unit]
-Description=GenLayer Bradbury explorer api
+Description=Sentinel Explorer (FLOP testnet) api
 After=network-online.target postgresql.service
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -8,8 +8,8 @@ StartLimitIntervalSec=0
 User=pathrock
 Group=pathrock
 Type=simple
-WorkingDirectory=/opt/pathrock/explorers/genlayer-bradbury/current/packages/api
-EnvironmentFile=/etc/opt/pathrock/genlayer-bradbury.env
+WorkingDirectory=/opt/pathrock/explorers/sentinel/current/packages/api
+EnvironmentFile=/etc/opt/pathrock/sentinel.env
 Environment=PATH=/opt/pathrock/runtime/node/bin:/usr/local/bin:/usr/bin:/bin
 Environment=HOME=/opt/pathrock/runtime/home
 ExecStart=/opt/pathrock/runtime/node/bin/node --import tsx src/server.ts
@@ -21,7 +21,7 @@ ProtectHome=read-only
 PrivateTmp=true
 StandardOutput=journal
 StandardError=journal
-SyslogIdentifier=genlayer-bradbury-api
+SyslogIdentifier=sentinel-api
 
 [Install]
 WantedBy=multi-user.target
