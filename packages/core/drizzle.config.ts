@@ -6,7 +6,7 @@ export default defineConfig({
   dialect: "postgresql",
   // Only used by `drizzle-kit push`. We apply migrations via src/migrate.ts.
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://monad:monad@localhost:5432/monad_explorer",
+    url: process.env.DATABASE_URL ?? "postgres://sentinel:CHANGE_ME@localhost:5432/sentinel_explorer",
   },
   verbose: true,
   strict: true,

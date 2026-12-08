@@ -1,11 +1,11 @@
 /**
- * Minimal Ethereum JSON-RPC client shared by the indexer and the API.
+ * Minimal JSON-RPC client shared by the indexer and the API.
  *
- * The public Monad endpoints allow ~50 requests/second per IP and count each
- * item of a batch as one request, so every call goes through a token bucket
- * sized well under that. Endpoints are tried in order; one that errors or
- * throttles is benched for a cooldown and the next takes over, so a single
- * flaky gateway never stalls ingestion.
+ * Public Substrate endpoints (FLOP Testnet) rate-limit by request count and
+ * each item of a batch counts, so every call goes through a token bucket
+ * sized well under the public budget. Endpoints are tried in order; one that
+ * errors or throttles is benched for a cooldown and the next takes over, so a
+ * single flaky RPC never stalls ingestion.
  */
 
 export class RpcError extends Error {
@@ -48,9 +48,9 @@ export function redactUrl(url: string): string {
   }
 }
 
-/** Comma-separated RPC_URLS, falling back to the public Monad mainnet gateways. */
+/** Comma-separated RPC_URLS, falling back to the public FLOP testnet RPC. */
 export function rpcUrlsFromEnv(): string[] {
-  const raw = process.env.RPC_URLS ?? "https://genlayer-rpc.pathrocknetwork.org";
+  const raw = process.env.RPC_URLS ?? "https://testnet.flop.network";
   return raw
     .split(",")
     .map((s) => s.trim())
@@ -113,8 +113,7 @@ export class JsonRpc {
     await this.take(calls.length);
     let lastErr: unknown;
     const methods = [...new Set(calls.map((c) => c.method))];
-    const execution = methods.some(m => m === "gen_call");
-    for (let attempt = 0; attempt < (execution ? 1 : 4); attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       const ep = this.pick(methods, calls.length);
       const started = Date.now();
       try {
@@ -185,7 +184,7 @@ export class JsonRpc {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(calls.some(c => c.method === "gen_call") ? 60_000 : TIMEOUT_MS),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (res.status === 429) throw new RpcError(`${redactUrl(url)}: HTTP 429`, 429);
     if (res.status === 413 && calls.length > 1) throw new RpcError(`${redactUrl(url)}: batch of ${calls.length} too large`, 413);
