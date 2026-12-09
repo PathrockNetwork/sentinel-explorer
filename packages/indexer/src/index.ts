@@ -50,7 +50,7 @@ const { db, pool } = createDb();
 const rpc = new JsonRpc(rpcUrlsFromEnv(), Number(process.env.RPC_RPS ?? 8));
 const chain = new SubstrateChain(rpc);
 // Storage snapshots read at their own gentle rate, on top of the follower's budget.
-const slowRpc = new JsonRpc(rpcUrlsFromEnv(), Number(process.env.STORAGE_RPS ?? 2));
+const slowRpc = new JsonRpc(rpcUrlsFromEnv(), Number(process.env.STORAGE_RPS ?? 3));
 const slowChain = new SubstrateChain(slowRpc);
 const log = (msg: string, extra?: Record<string, unknown>) =>
   console.log(`${new Date().toISOString()} ${msg}${extra ? ` ${JSON.stringify(extra)}` : ""}`);
@@ -238,7 +238,7 @@ async function main(): Promise<void> {
   log("indexer starting", {
     chain: identity.name, genesis: identity.genesisHash.slice(0, 18), resumeFrom: head, rpc: rpc.active,
     backfillDepth: Number.isFinite(BACKFILL_DEPTH) ? BACKFILL_DEPTH : "all", rawWindowHours: EVENT_RETAIN_HOURS,
-    requestBudgetPerSecond: Number(process.env.RPC_RPS ?? 8), snapshotBudgetPerSecond: Number(process.env.STORAGE_RPS ?? 2),
+    requestBudgetPerSecond: Number(process.env.RPC_RPS ?? 8), snapshotBudgetPerSecond: Number(process.env.STORAGE_RPS ?? 3),
   });
   // Read campaign state at the real finalized head before ingesting, so voucher issuance is attributed from the first block.
   finalized = await chain.finalizedHeight();

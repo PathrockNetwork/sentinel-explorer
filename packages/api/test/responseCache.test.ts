@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import Fastify from "fastify";
 import { registerResponseCache, assetCacheControl } from "../src/responseCache";
 
-const route = "/api/v1/compute/market";
+const route = "/api/v1/offers/market";
 describe("bounded public response cache", () => {
   it("expires snapshots, isolates filters and honors explicit revalidation", async () => {
     let now = 1000, calls = 0;
