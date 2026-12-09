@@ -69,10 +69,14 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   { id: "events", method: "GET", path: "/api/v1/events", title: "Events", category: "Chain", tags: ["events"], description: "Decoded events with fields named by the runtime metadata.", response: "events[], raw_window_from", parameters: [limit, before, { name: "section", location: "query", description: "Pallet section filter." }, { name: "method", location: "query", description: "Event filter; requires section." }, { name: "signer", location: "query", description: "Only events of extrinsics signed by this SS58 address." }] },
 
   // ── Accounts ──
+  { id: "accounts", method: "GET", path: "/api/v1/accounts", title: "Accounts directory", category: "Accounts", overview: true, tags: ["accounts"],
+    description: "Distinct signing accounts observed in the raw window, busiest first, with a miner flag from the providers table. A signing key may be a delegated session key or a one-off key: not a count of agents.",
+    response: "accounts[] { address, extrinsics, first_height, last_height, miner }, total, limit, offset, window_from, note",
+    parameters: [limit, { name: "offset", location: "query", description: "Page offset." }, { name: "q", location: "query", description: "SS58 address prefix." }] },
   { id: "account", method: "GET", path: "/api/v1/accounts/:address", title: "Account", category: "Accounts", overview: true, tags: ["accounts"],
     description: "A live balance read at the finalized head, the account's roles as observed (payer, miner, delegated key, …), its channels, transfers, delegated sessions, agent identities, rewards, slashing and voucher issuance.",
     response: "address, roles[], balance{}, miner?, extrinsics{}, transfers{}, channels{}, delegated_sessions[], agent_identities[], rewards[], note", parameters: [ss58] },
-  { id: "transfers", method: "GET", path: "/api/v1/transfers", title: "Transfers", category: "Accounts", tags: ["accounts", "transfers"], description: "Balance transfers to or from an account inside the raw window. Escrow and settlements are not transfers.", response: "transfers[], raw_window_from, note", parameters: [{ ...ss58, location: "query" }, limit, before] },
+  { id: "transfers", method: "GET", path: "/api/v1/transfers", title: "Transfers", category: "Chain", tags: ["accounts", "transfers"], description: "Balance transfers inside the raw window. Omit address for recent transfers across the chain; with it, an account's sent and received. Escrow and settlements are not transfers.", response: "transfers[], raw_window_from, note", parameters: [{ name: "address", location: "query", description: "SS58 address — omit for recent transfers across the chain." }, limit, before] },
   { id: "delegations", method: "GET", path: "/api/v1/delegations", title: "Delegated spending keys", category: "Accounts", tags: ["accounts"], description: "Session keys an address owns or acts as, with caps and observed spend.", response: "sessions[], indexed_total, note", parameters: [{ ...ss58, location: "query" }] },
 
   // ── Offers ──
