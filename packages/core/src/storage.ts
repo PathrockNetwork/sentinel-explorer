@@ -249,6 +249,26 @@ export class StorageReader {
     return null;
   }
 
+  /** One page of a map: entries after `after` (a storage key), plus the cursor for the next page. */
+  async page(
+    pallet: string,
+    item: string,
+    opts: { count: number; after?: string | null; at?: string | null } = { count: 100 },
+  ): Promise<{ entries: StorageEntry[]; next: string | null }> {
+    const count = Math.min(Math.max(1, opts.count), 1_000);
+    const keys: string[] = await this.rpc.call("state_getKeysPaged", [this.key(pallet, item, [], true), count, opts.after ?? null, opts.at ?? null]);
+    const entries: StorageEntry[] = [];
+    for (let i = 0; i < keys.length; i += 50) {
+      const slice = keys.slice(i, i + 50);
+      const hexes = await this.rpc.batch<string | null>(slice.map((k) => ({ method: "state_getStorageAt", params: [k, opts.at ?? null] })));
+      slice.forEach((key, j) => {
+        const hex = hexes[j];
+        if (hex !== null) entries.push({ key, value: toPlain(this.decode(pallet, item, hex)) });
+      });
+    }
+    return { entries, next: keys.length === count ? keys.at(-1)! : null };
+  }
+
   /**
    * Enumerate a map page by page: `state_getKeysPaged` for keys, then the
    * values in batches. Bounded by `max`; returns fewer if the map is smaller.
