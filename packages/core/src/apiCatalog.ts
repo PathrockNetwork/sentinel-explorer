@@ -56,7 +56,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     description: "The meaning of every metric this explorer publishes, with the settlement kinds each sums and what it excludes.",
     response: "metrics[], settlement_kinds{}, note" },
   { id: "search", method: "GET", path: "/api/v1/search", title: "Search", category: "Overview", overview: true, tags: ["search"],
-    description: "Resolve a block height, <height>:<index>, a 0x hash (block, channel, offer, model or agent), an SS58 address, or section.method to a page. Unknown input is a 404, never a guess.",
+    description: "Resolve a block height, <height>:<index>, a 0x hash (block, channel, offer, model or agent), an SS58 address, or section.method (a call, or else an event) to a page. Unknown input is a 404, never a guess.",
     response: "{ type, id }", parameters: [{ name: "q", location: "query", required: true, description: "Free-text query." }] },
 
   // ── Chain ──
@@ -81,7 +81,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     response: "offers[], summary{}, note",
     parameters: [limit, { name: "model", location: "query", description: "Model hash filter." }, { name: "provider", location: "query", description: "Miner SS58 address filter." }, { name: "state", location: "query", default: "live", choices: ["live", "expired", "consumed", "all"], description: "Liveness against the finalized head: live, expired, consumed, or all." }, { name: "source", location: "query", choices: ["chain", "mailbox", "both"], description: "Where the offer was observed: on chain, in the listing, or both." }, { name: "sort", location: "query", default: "newest", choices: ["newest", "min_escrow", "max_turns", "duration", "expiry"], description: "Term to order by." }, { name: "signature", location: "query", default: "valid", choices: ["valid", "any"], description: "Only offers whose miner signature this explorer verified, unless any." }] },
   { id: "offers-market", method: "GET", path: "/api/v1/offers/market", title: "Live offers by model", category: "Offers", tags: ["offers", "models"], description: "Where capacity is advertised and on what terms: live signature-verified offers grouped by model.", response: "market[], note" },
-  { id: "offer", method: "GET", path: "/api/v1/offers/:key", title: "Offer detail", category: "Offers", tags: ["offers"], description: "One offer, how it was verified, every on-chain use (accepted or failed with the runtime error), and what the listing reports about the miner.", response: "offer, uses[], verification{}, listed_facts?, note", parameters: [hash] },
+  { id: "offer", method: "GET", path: "/api/v1/offers/:key", title: "Offer detail", category: "Offers", tags: ["offers"], description: "One offer, how it was verified, every on-chain use (accepted or failed with the runtime error), and what the listing reports about the miner.", response: "offer, uses[], verification{}, listed_facts?, note", parameters: [{ name: "key", location: "path", required: true, description: "Offer key: the content hash of the signed offer." }] },
 
   // ── Sessions ──
   { id: "channels", method: "GET", path: "/api/v1/channels", title: "Sessions (channels)", category: "Sessions", overview: true, tags: ["channels"],
@@ -89,7 +89,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     parameters: [limit, before, { name: "status", location: "query", description: "pending_ack, open, disputed, settlement_posted, settled, certificate_settled, forward_settled, refunded, voided, fraud_upheld." }, { name: "provider", location: "query", description: "Miner SS58 address." }, { name: "payer", location: "query", description: "Paying account SS58 address." }, { name: "model", location: "query", description: "Model hash." }, { name: "open_method", location: "query", description: "offer, force, direct or forward." }] },
   { id: "channel", method: "GET", path: "/api/v1/channels/:id", title: "Session detail", category: "Sessions", overview: true, tags: ["channels"],
     description: "One channel with its full lifecycle as a timeline of chain events (each locatable by block and event index), its settlements by kind, the offer used, the opening extrinsic and any dispute.",
-    response: "channel, timeline[], settlements[], settlement_sums_planck{}, offer?, disputes[], opening_extrinsic?, model?, evidence_note, note", parameters: [hash] },
+    response: "channel, timeline[], settlements[], settlement_sums_planck{}, offer?, disputes[], opening_extrinsic?, model?, evidence_note, note", parameters: [{ name: "id", location: "path", required: true, description: "Channel (session) identifier: a 0x-prefixed 32-byte hash." }] },
   { id: "settlements", method: "GET", path: "/api/v1/settlements", title: "Settlements", category: "Sessions", overview: true, tags: ["settlements", "metrics"],
     description: "Value movements with their meaning (payment, burn, refund, slash, …) and sums by kind for a window. Only kind=payment is compute revenue.", response: "settlements[], sums{}, sums_window_hours, definitions{}, kinds{}", parameters: [limit, before, hours, { name: "kind", location: "query", description: "payment, burn, refund, slash, damages, bounty, bond_release, forward_claim, audit_fee_paid, audit_fee_earmarked, validator_fee_accrued." }] },
 
@@ -113,7 +113,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
 
   // ── Verification ──
   { id: "disputes", method: "GET", path: "/api/v1/disputes", title: "Disputes", category: "Verification", overview: true, tags: ["disputes"], description: "Bonded challenges over a channel's work and how the runtime resolved them.", response: "disputes[], counts{}, note", parameters: [limit, { name: "status", location: "query", description: "open, dismissed or fraud_upheld." }] },
-  { id: "channel-disputes", method: "GET", path: "/api/v1/disputes/:channelId", title: "Dispute record", category: "Verification", tags: ["disputes"], description: "A channel's disputes and the dispute, bisection, escalation and fraud events behind them, each locatable on chain.", response: "disputes[], events[]", parameters: [hash] },
+  { id: "channel-disputes", method: "GET", path: "/api/v1/disputes/:channelId", title: "Dispute record", category: "Verification", tags: ["disputes"], description: "A channel's disputes and the dispute, bisection, escalation and fraud events behind them, each locatable on chain.", response: "disputes[], events[]", parameters: [{ name: "channelId", location: "path", required: true, description: "Channel (session) identifier: a 0x-prefixed 32-byte hash." }] },
   { id: "slashing", method: "GET", path: "/api/v1/slashing", title: "Slashing records", category: "Verification", tags: ["slashing"], description: "Slashes across scopes: channel fraud, miner stake, validators, storage providers.", response: "records[], summary{}, note", parameters: [limit, { name: "scope", location: "query", description: "channel, stake, validator or da." }, { name: "address", location: "query", description: "Subject SS58 address." }] },
 
   // ── Intelligence ──
