@@ -1,6 +1,6 @@
 {
   "url": "https://testnet.flop.network",
-  "audited_at": "2026-12-08T20:00:03.342Z",
+  "audited_at": "2026-12-09T01:28:36.628Z",
   "name": "FLOP Testnet",
   "specName": "flop-testnet",
   "genesisHash": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
@@ -12,14 +12,10 @@
     "name": "FLOP Node",
     "version": "1.1.0-4dd8afa11b2",
     "health": {
-      "peers": 10,
+      "peers": 15,
       "isSyncing": false,
       "shouldHavePeers": true
-    },
-    "peers": null,
-    "nodeRoles": [
-      "Full"
-    ]
+    }
   },
   "runtime": {
     "specName": "flop-testnet",
@@ -97,42 +93,155 @@
         "0x57a94343705e3410",
         2
       ]
-    ]
+    ],
+    "metadata_version": 14
   },
   "finalized": {
-    "height": 1116899,
-    "hash": "0x6ec94d21987b626784c72b6071eed743a8a22de9446cd49f3420d5e237cf1241"
+    "height": 1134635,
+    "hash": "0x2ff6d96fe6491c52b48a018c89ac206c9063ca64ab809209886b3cb8b7f7d92d"
   },
   "retention_probes": [
     {
-      "label": "chain_getBlockHash(1)",
-      "ok": true,
-      "value": "0x33cb4ba72b743fe7d82e581aeac97dd7108b5dfbf87c84a624e943379a33a96e"
+      "height": 0,
+      "available": true
     },
     {
-      "label": "chain_getBlockHash(1000)",
-      "ok": true,
-      "value": "0x2b520add30ca872346594e2d85d85deeb703c3a423ffd0290707b1e104c83dc1"
+      "height": 1,
+      "available": true
     },
     {
-      "label": "chain_getBlockHash(100000)",
-      "ok": true,
-      "value": "0x54361b9f58f9966c95ac5454e504e14955e7f5d8012d20bbd6955d7919dea28f"
+      "height": 1000,
+      "available": true
     },
     {
-      "label": "chain_getBlockHash(500000)",
-      "ok": true,
-      "value": "0x679d3f36b5092336dcebeb53db3b20de619c4d292466168c036752835444a091"
+      "height": 100000,
+      "available": true
     },
     {
-      "label": "chain_getBlockHash(1000000)",
-      "ok": true,
-      "value": "0xda012b816872b1ce15e0affb6c07d088723a1ca49b28c80b66d23573dbe61d87"
+      "height": 448897,
+      "available": true
     },
     {
-      "label": "chain_getBlockHash(1116889)",
-      "ok": true,
-      "value": "0xd5b851f8524f814b4a34357ff9c7666589079e5552caa8da9f0838ce3a19943b"
+      "height": 1000000,
+      "available": true
+    },
+    {
+      "height": 1134625,
+      "available": true
     }
-  ]
+  ],
+  "volume_sample": {
+    "blocks": 60,
+    "span_seconds": 65,
+    "extrinsics_per_block": 45.56666666666667,
+    "events_per_block": 363.46666666666664,
+    "compute_events_per_block": 84.91666666666667,
+    "channels_opened_per_block": 5.416666666666667,
+    "settled_per_block": 4.316666666666666,
+    "new_signers_per_block": 43.28333333333333,
+    "max_block_ms": 1796779627000,
+    "event_kinds": [
+      {
+        "kind": "balances.Deposit",
+        "per_block": 58.92
+      },
+      {
+        "kind": "balances.Withdraw",
+        "per_block": 43.57
+      },
+      {
+        "kind": "transactionPayment.TransactionFeePaid",
+        "per_block": 43.57
+      },
+      {
+        "kind": "system.ExtrinsicSuccess",
+        "per_block": 42.85
+      },
+      {
+        "kind": "balances.Transfer",
+        "per_block": 33.92
+      },
+      {
+        "kind": "daRegistry.BlobRegistered",
+        "per_block": 15.35
+      },
+      {
+        "kind": "computeChannel.SessionEvidenceRegistered",
+        "per_block": 15.35
+      },
+      {
+        "kind": "utility.ItemCompleted",
+        "per_block": 11.23
+      },
+      {
+        "kind": "system.NewAccount",
+        "per_block": 8.82
+      },
+      {
+        "kind": "balances.Endowed",
+        "per_block": 8.82
+      },
+      {
+        "kind": "assets.Issued",
+        "per_block": 8.63
+      },
+      {
+        "kind": "ledger.Issued",
+        "per_block": 8.63
+      },
+      {
+        "kind": "computeChannel.ChannelFeeProfilePinned",
+        "per_block": 5.78
+      },
+      {
+        "kind": "computeChannel.AssuranceClassPinned",
+        "per_block": 5.78
+      },
+      {
+        "kind": "computeChannel.CalibrationSnapshotted",
+        "per_block": 5.43
+      },
+      {
+        "kind": "computeChannel.ChannelOpened",
+        "per_block": 5.42
+      },
+      {
+        "kind": "computeChannel.ValidatorFeeAccrued",
+        "per_block": 4.32
+      },
+      {
+        "kind": "computeChannel.AuditFeeEarmarked",
+        "per_block": 4.32
+      },
+      {
+        "kind": "computeChannel.Settled",
+        "per_block": 4.32
+      },
+      {
+        "kind": "computeChannel.ToplocEvidenceSubmitted",
+        "per_block": 4.22
+      },
+      {
+        "kind": "system.KilledAccount",
+        "per_block": 3.92
+      },
+      {
+        "kind": "computeChannel.OfferAccepted",
+        "per_block": 3.45
+      },
+      {
+        "kind": "system.ExtrinsicFailed",
+        "per_block": 2.72
+      },
+      {
+        "kind": "computeChannel.TimedOutRefunded",
+        "per_block": 2.67
+      },
+      {
+        "kind": "computeChannel.ForceOpenExpired",
+        "per_block": 2.35
+      }
+    ],
+    "note": "Averages over the sampled finalized blocks; this chain runs synthetic load, so figures describe the testnet as observed, not a capacity target."
+  }
 }
