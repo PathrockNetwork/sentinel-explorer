@@ -99,7 +99,7 @@ export type AccountView = {
   extrinsics: { sent: number; capped: boolean; first_height: number | null; last_height: number | null; window_from: number | null };
   transfers: { sent: number; received: number; sent_planck: string; received_planck: string };
   channels: { as_payer: number; as_provider: number; payer_open: number; payer_escrow_locked_planck: string; distinct_providers: number };
-  delegated_sessions: { role: string; counterparty: string; created_height: number; status: string | null; spent_planck: string; calls_executed: number }[];
+  delegated_sessions: { role: string; counterparty: string; created_height: number | null; status: string | null; spent_planck: string; calls_executed: number }[];
   agent_identities: { agent_id: string; name: string | null; agent_type: string | null; status: string | null; verified_by: string | null; reputation_score: number | null; tasks_completed: number }[];
   rewards: { kind: string; n: number; planck: string }[];
   slashing: { scope: string; reason: string | null; amount_planck: string; height: number; method: string }[];
@@ -270,7 +270,8 @@ export const getBlock = (id: number | string) => get<BlockDetail>(`/api/v1/block
 export const getExtrinsics = (opts: { limit?: number; before?: string; signer?: string; section?: string; method?: string } = {}) => get<{ extrinsics: Extrinsic[]; raw_window_from: number | null }>(withQuery("/api/v1/extrinsics", opts));
 export const getExtrinsic = (ref: string) => get<{ extrinsic: Extrinsic; events: ChainEvent[] }>(`/api/v1/extrinsics/${enc(ref)}`);
 export const getEvents = (opts: { limit?: number; before?: string; section?: string; method?: string; signer?: string } = {}) => get<{ events: ChainEvent[]; raw_window_from: number | null }>(withQuery("/api/v1/events", opts));
-export const getTransfers = (address: string, limit = 25, before?: string) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", { address, limit, before }));
+export const getTransfers = (opts: { address?: string; limit?: number; before?: string } = {}) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", opts));
+export const getAccountsList = (opts: { limit?: number; offset?: number; q?: string } = {}) => get<{ accounts: { address: string; extrinsics: number; first_height: number | null; last_height: number | null; miner: boolean }[]; total: number; limit: number; offset: number; window_from: number | null; note: string }>(withQuery("/api/v1/accounts", opts));
 export const getAccount = (address: string) => get<AccountView>(`/api/v1/accounts/${enc(address)}`);
 export const getDelegations = (address: string) => get<{ sessions: unknown[]; note: string }>(withQuery("/api/v1/delegations", { address }));
 
