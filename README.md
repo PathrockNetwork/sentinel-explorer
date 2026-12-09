@@ -42,7 +42,7 @@ pnpm test               # vitest across packages
 pnpm build              # builds the web bundle (vite)
 
 # Live runtime + API discovery audit against the FLOP testnet RPC (read-only)
-pnpm audit
+pnpm discover
 
 # Postgres: create a database, then
 cp .env.example .env     # set DATABASE_URL
