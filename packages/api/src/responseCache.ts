@@ -36,6 +36,7 @@ const TTL: Record<string, number> = {
   "/api/v1/blocks": 3_000,
   "/api/v1/blocks/:id": 3_000,
   "/api/v1/extrinsics": 3_000,
+  "/api/v1/extrinsics/browse": 8_000,
   "/api/v1/extrinsics/:ref": 3_000,
   "/api/v1/events": 3_000,
   "/api/v1/transfers": 3_000,
