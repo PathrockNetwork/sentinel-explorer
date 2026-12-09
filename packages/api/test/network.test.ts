@@ -1,9 +1,28 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Fastify from "fastify";
 import { JsonRpc } from "@sentinel-explorer/core";
-import { registerNetworkRoutes } from "../src/network";
+import { browserDirectAllowed, registerNetworkRoutes } from "../src/network";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+const PAGE = "https://sentinel.explorer.pathrocknetwork.xyz";
+
+describe("browser-direct support, judged from an endpoint's preflight answer", () => {
+  it("is false when the preflight itself fails, as the public FLOP RPC does", () => {
+    expect(browserDirectAllowed(404, null, null, null, PAGE)).toBe(false);
+    expect(browserDirectAllowed(403, "*", "POST", "content-type", PAGE)).toBe(false);
+  });
+
+  it("is true only when origin, method and headers are all allowed for this page", () => {
+    expect(browserDirectAllowed(204, "*", "POST, GET", "content-type, accept", PAGE)).toBe(true);
+    expect(browserDirectAllowed(200, PAGE, "post", "CONTENT-TYPE", PAGE)).toBe(true);
+    // Any one missing piece means the browser will block the call.
+    expect(browserDirectAllowed(204, "*", "GET", "content-type", PAGE)).toBe(false);
+    expect(browserDirectAllowed(204, "*", "POST", "accept", PAGE)).toBe(false);
+    expect(browserDirectAllowed(204, "https://other.example", "POST", "content-type", PAGE)).toBe(false);
+    expect(browserDirectAllowed(204, "null", "POST", "content-type", PAGE)).toBe(false);
+  });
+});
 
 const GENESIS = "0x" + "cd".repeat(32);
 

@@ -23,14 +23,54 @@ export function memoBy<T>(ttlMs: number): (key: string, fn: () => Promise<T>) =>
 }
 
 const hexNum = (h: string | undefined | null): number => (h == null ? 0 : Number.parseInt(h, 16));
+const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i;
+
+/**
+ * Whether a browser on `origin` may POST JSON to an endpoint, judged from
+ * that endpoint's answer to the preflight the browser would send.
+ */
+export function browserDirectAllowed(status: number, allowOrigin: string | null, allowMethods: string | null, allowHeaders: string | null, origin: string): boolean {
+  if (status < 200 || status >= 300) return false;
+  const list = (value: string | null) => (value ?? "").toLowerCase().split(",").map((s) => s.trim());
+  return (allowOrigin === "*" || allowOrigin === origin) && list(allowMethods).includes("post") && list(allowHeaders).includes("content-type");
+}
+
+/**
+ * Ask the endpoint itself, using the page's origin, whether a browser there
+ * may call it directly. The public FLOP testnet RPC answers the preflight
+ * with 404 and sends no CORS headers, so for it this is false.
+ */
+async function browserDirectSupport(url: string, origin: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(url, {
+      method: "OPTIONS",
+      // A redirect is not an answer from this endpoint.
+      redirect: "error",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" },
+      signal: AbortSignal.timeout(8_000),
+    });
+    return browserDirectAllowed(res.status, res.headers.get("access-control-allow-origin"), res.headers.get("access-control-allow-methods"), res.headers.get("access-control-allow-headers"), origin);
+  } catch {
+    return null;
+  }
+}
+
+type EndpointReport = {
+  url: string; healthy: boolean; latency_ms: number | null; height: number | null; client: string | null; chain: string | null;
+  genesis_matches: boolean | null; error: string | null; browser_direct: boolean | null; priority: number; used_by_indexer: boolean;
+};
+type EndpointListReport = { indexer_rpc: string | null; chain_finalized: number | null; endpoints: EndpointReport[]; api_rpc: unknown; note: string };
 
 export function registerNetworkRoutes(app: FastifyInstance, deps: { pool: pg.Pool; rpc: JsonRpc }): void {
   const { pool, rpc } = deps;
   const q = <T extends pg.QueryResultRow = any>(text: string, params: unknown[] = []) => pool.query<T>(text, params);
-  const endpoints = memoBy<{ indexer_rpc: string | null; chain_finalized: number | null; endpoints: unknown[]; api_rpc: unknown }>(15_000);
+  const endpoints = memoBy<EndpointListReport>(15_000);
 
-  app.get("/api/v1/endpoints", async () =>
-    endpoints("", async () => {
+  app.get("/api/v1/endpoints", async (req) => {
+    // The page's own origin decides what each endpoint's CORS policy allows for it.
+    const requested = String((req.query as any).origin ?? "");
+    const origin = ORIGIN.test(requested) ? requested : "";
+    return endpoints(origin, async () => {
       const urls = rpcUrlsFromEnv();
       const [state, net] = await Promise.all([
         q(`select active_rpc, chain_finalized from sync_state where id = 1`),
@@ -55,9 +95,13 @@ export function registerNetworkRoutes(app: FastifyInstance, deps: { pool: pg.Poo
             return {
               url: redactUrl(url), healthy, latency_ms: Date.now() - started, height: header ? hexNum(header.number) : null,
               client: version ?? null, chain: name, genesis_matches: genesis ? block0 === genesis : null, error: null as string | null,
+              browser_direct: origin ? await browserDirectSupport(url, origin) : null,
             };
           } catch (e) {
-            return { url: redactUrl(url), healthy: false, latency_ms: null, height: null, client: null, chain: null, genesis_matches: null, error: (e as Error).message.slice(0, 200) };
+            return {
+              url: redactUrl(url), healthy: false, latency_ms: null, height: null, client: null, chain: null, genesis_matches: null,
+              error: (e as Error).message.slice(0, 200), browser_direct: null,
+            };
           }
         }),
       );
@@ -66,10 +110,10 @@ export function registerNetworkRoutes(app: FastifyInstance, deps: { pool: pg.Poo
         chain_finalized: state.rows[0]?.chain_finalized ? Number(state.rows[0].chain_finalized) : null,
         endpoints: results.map((r, i) => ({ ...r, priority: i + 1, used_by_indexer: r.url === state.rows[0]?.active_rpc })),
         api_rpc: rpc.status(),
-        note: "healthy means the endpoint named the expected chain and served the expected genesis block at the time of the probe.",
+        note: "healthy means the endpoint named the expected chain and served the expected genesis block at the time of the probe. browser_direct says whether a browser on the given origin may call the endpoint itself, from the endpoint's own preflight answer.",
       };
-    }),
-  );
+    });
+  });
 
   app.get("/api/v1/config", async () => {
     const net = (await q(`select name, spec_name, genesis_hash, token_symbol, token_decimals, ss58_prefix from networks limit 1`)).rows[0];
