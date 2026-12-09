@@ -206,21 +206,74 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
 
   app.get("/api/v1/transfers", async (req, reply) => {
     const { address, before, limit } = query(req);
-    if (!address || !SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    if (address && !SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    const cols = "height, event_index, time, from_address, to_address, amount_planck";
     const cur = cursor(before, "event_index");
-    // Parameters: cursor, address (twice), then the page limit.
-    const params = [...cur.params, address, address, limitOf({ limit })];
-    const first = cur.params.length + 1;
-    const { rows } = await q(
-      `select height, event_index, time, from_address, to_address, amount_planck from transfers
-       where ${cur.sql} and (from_address = $${first} or to_address = $${first + 1})
-       order by height desc, event_index desc limit $${first + 2}`,
-      params,
-    );
+    let rows;
+    if (address) {
+      // Parameters: cursor, address (twice), then the page limit.
+      const params = [...cur.params, address, address, limitOf({ limit })];
+      const first = cur.params.length + 1;
+      rows = (await q(
+        `select ${cols} from transfers
+         where ${cur.sql} and (from_address = $${first} or to_address = $${first + 1})
+         order by height desc, event_index desc limit $${first + 2}`,
+        params,
+      )).rows;
+    } else {
+      // No address: recent transfers across the chain.
+      rows = (await q(
+        `select ${cols} from transfers where ${cur.sql}
+         order by height desc, event_index desc limit $${cur.params.length + 1}`,
+        [...cur.params, limitOf({ limit })],
+      )).rows;
+    }
     return {
       transfers: rows.map((t) => ({ ...t, height: Number(t.height), amount_planck: amount(t.amount_planck) })),
       raw_window_from: await rawWindowStart(pool),
-      note: "Balance transfers between accounts (balances.Transfer). Escrow and settlements are not transfers; see the channel and settlement routes.",
+      note: "Balance transfers between accounts (balances.Transfer). Escrow and settlements are not transfers; see the channel and settlement routes. Omit address for recent transfers across the chain.",
+    };
+  });
+
+  /**
+   * Accounts directory: distinct signing accounts in the raw window, busiest
+   * first. A signing key may be a delegated session key or a one-off key —
+   * this is not a count of agents.
+   */
+  app.get("/api/v1/accounts", async (req, reply) => {
+    const { q: prefix, limit, offset } = query(req);
+    const lim = limitOf({ limit }, 25);
+    const off = Math.min(100_000, Math.max(0, Number(offset) || 0));
+    if (prefix !== undefined && !/^5[1-9A-HJ-NP-Za-km-z]{1,47}$/.test(prefix)) return bad(reply, "q must be an SS58 address prefix");
+    const total = (await q(
+      `select count(distinct signer)::int as n from extrinsics where is_signed and signer is not null ${prefix ? "and signer like $1" : ""}`,
+      prefix ? [prefix + "%"] : [],
+    )).rows[0]?.n ?? 0;
+    const values: unknown[] = [];
+    let signerCond = "signer is not null";
+    if (prefix) {
+      values.push(prefix + "%");
+      signerCond += ` and signer like $${values.length}`;
+    }
+    values.push(lim, off);
+    const { rows } = await q(
+      `select e.address, e.extrinsics, e.first_height, e.last_height,
+              exists (select 1 from providers p where p.address = e.address) as miner
+       from (
+         select signer as address, count(*)::int as extrinsics, min(height) as first_height, max(height) as last_height
+         from extrinsics where is_signed and ${signerCond} group by signer
+       ) e
+       order by e.extrinsics desc, e.last_height desc
+       limit $${values.length - 1} offset $${values.length}`,
+      values,
+    );
+    return {
+      accounts: rows.map((r) => ({
+        address: r.address, extrinsics: Number(r.extrinsics), first_height: num(r.first_height), last_height: num(r.last_height),
+        miner: r.miner === true,
+      })),
+      total: Number(total), limit: lim, offset: off, window_from: await rawWindowStart(pool),
+      note: "Signing keys observed in the raw window. A key may be a delegated session key or a one-off key: this directory is not a count of agents or users.",
     };
   });
 
@@ -298,7 +351,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
         as_payer: c.payer_channels ?? 0, as_provider: c.provider_channels ?? 0, payer_open: c.payer_open ?? 0,
         payer_escrow_locked_planck: amount(c.payer_escrow ?? "0"), distinct_providers: c.providers_used ?? 0,
       },
-      delegated_sessions: sessions.rows.map((s: Row) => ({ ...s, created_height: Number(s.created_height), spent_planck: amount(s.spent_planck) })),
+      delegated_sessions: sessions.rows.map((s: Row) => ({ ...s, created_height: s.created_height === null ? null : Number(s.created_height), spent_planck: amount(s.spent_planck) })),
       agent_identities: identities.rows,
       rewards: rewards.rows.map((r: Row) => ({ ...r, planck: amount(r.planck) })),
       slashing: slashing.rows.map((r: Row) => ({ ...r, height: Number(r.height), amount_planck: amount(r.amount_planck) })),
