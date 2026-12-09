@@ -5,3 +5,5 @@ export { JsonRpc, RpcError, redactUrl, rpcUrlsFromEnv, type RpcEndpointStatus } 
 export * from "./substrate";
 export * from "./offers";
 export * from "./compute";
+export * from "./storage";
+export * from "./metrics";
