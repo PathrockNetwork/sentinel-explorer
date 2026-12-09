@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { extractCompute, mergeChannel, planck, SETTLEMENT_KINDS, variant, type ChannelState } from "../src/compute";
+import { extractCompute, foldAgentIdentities, foldAgentSessions, mergeChannel, planck, SETTLEMENT_KINDS, variant, type ChannelState } from "../src/compute";
 import type { ParsedBlock, ParsedEvent } from "../src/substrate";
 
 /** Real FLOP Testnet blocks captured by scripts/capture-fixtures.ts (compute-relevant records only). */
@@ -205,12 +205,31 @@ describe("compute extraction on captured blocks", () => {
     expect(out.disputeOpens).toHaveLength(1);
     expect(out.disputeUpdates.map((u) => `${u.status}:${u.bisection}`)).toEqual(["null:true", "fraud_upheld:false"]);
     expect(out.slashing.map((s) => s.scope).sort()).toEqual(["channel", "stake", "validator"]);
-    const session = [...out.agentSessions.values()][0]!;
+    // Delegated-key and identity counters fold over the events the indexer inserted.
+    const session = [...foldAgentSessions(out.computeEvents).values()][0]!;
     expect(session.calls).toBe(2);
     expect(session.spentPlanck).toBe("12");
     expect(session.status).toBe("revoked");
     expect(out.channels.get(CH)!.status).toBe("fraud_upheld");
     expect(out.channels.get(CH)!.forward).toBeNull();
+  });
+
+  it("folds the on-chain agent identity registry from events, counting only what it was given", async () => {
+    const id = "0x" + "77".repeat(32);
+    const agent = (method: string, data: Record<string, unknown>, height: number): [string, string, Record<string, unknown>] => ["agentIdentity", method, { agentId: id, ...data }];
+    const make = async (events: [string, string, Record<string, unknown>][]) => (await extract(synthetic(events))).computeEvents;
+    const first = await make([
+      agent("AgentRegistered", { owner: A, name: "0x626f74", did: "0x6469643a78", agentType: { Autonomous: "Null" } }, 10),
+      agent("TaskCompleted", { success: true, flopVolume: 5 }, 11),
+      agent("TaskCompleted", { success: false, flopVolume: 7 }, 12),
+    ]);
+    const identities = foldAgentIdentities(first);
+    expect(identities.size).toBe(1);
+    expect(identities.get(id)).toMatchObject({ owner: A, name: "bot", did: "did:x", agentType: "Autonomous", tasksCompleted: 1, taskFailures: 1, taskVolumePlanck: "12", registeredHeight: 1_000_000, updatedHeight: 1_000_000 });
+    // Folding an empty set (a block that was already persisted) adds nothing.
+    expect([...foldAgentIdentities([]).values()]).toEqual([]);
+    const later = await make([agent("AgentVerified", { verifiedBy: B }, 20), agent("ReputationEvent", { eventType: { Good: "Null" }, scoreChange: 3, newScore: 9 }, 21)]);
+    expect(foldAgentIdentities(later).get(id)).toMatchObject({ verifiedBy: B, verifiedHeight: 1_000_000, reputationScore: 9, tasksCompleted: 0 });
   });
 
   it("merges out-of-order blocks into the same channel state", async () => {

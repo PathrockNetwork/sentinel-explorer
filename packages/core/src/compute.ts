@@ -320,16 +320,13 @@ export type SlashingRow = {
 export type DisputeOpenRow = { channelId: string; openedHeight: number; openedAt: Date | null; challenger: string | null; contestedTurn: number | null };
 export type DisputeUpdateRow = { channelId: string; height: number; eventIndex: number; time: Date | null; status: "dismissed" | "fraud_upheld" | null; bisection: boolean };
 
+/** Per-block delta for a delegated spending key, folded from inserted events only. */
 export type AgentSessionRow = {
-  owner: string; delegate: string; createdHeight: number; createdAt: Date | null; spendingCapPlanck: string | null;
-  perTxLimitPlanck: string | null; dailyCapPlanck: string | null; expiresAtBlock: number | null; calls: number;
-  spentPlanck: string; status: string | null; statusAt: Provenance | null; lastHeight: number;
-};
-
-export type AgentIdentityRow = {
-  agentId: string; owner: string | null; name: string | null; did: string | null; agentType: string | null; status: string | null;
-  verifiedBy: string | null; verifiedHeight: number | null; reputationScore: number | null; tasksCompleted: number;
-  taskFailures: number; taskVolumePlanck: string; registeredHeight: number | null; updatedHeight: number;
+  owner: string; delegate: string; createdHeight: number | null; createdAt: Date | null; spendingCapPlanck: string | null;
+  perTxLimitPlanck: string | null; dailyCapPlanck: string | null; expiresAtBlock: number | null;
+  /** Calls and spend in these events — safe to add, because the events are new rows. */
+  calls: number; spentPlanck: string;
+  status: string | null; statusAt: Provenance | null; lastHeight: number;
 };
 
 export type Extracted = {
@@ -348,10 +345,11 @@ export type Extracted = {
   slashing: SlashingRow[];
   disputeOpens: DisputeOpenRow[];
   disputeUpdates: DisputeUpdateRow[];
-  agentSessions: Map<string, AgentSessionRow>;
   vouchers: { instrument: string; beneficiary: string | null; amountPlanck: string; height: number; eventIndex: number; time: Date | null }[];
-  agentIdentities: Map<string, AgentIdentityRow>;
 };
+
+/** A compute event as the indexer reads back the rows it inserted. */
+export type FoldEvent = { height: number; eventIndex: number; time: Date | null; section: string; method: string; data: D };
 
 // ─── extraction ─────────────────────────────────────────────────────────────
 
@@ -387,8 +385,7 @@ const kindOf = (method: string): Open["kind"] =>
 export async function extractCompute(block: ParsedBlock, opts: ExtractOptions): Promise<Extracted> {
   const out: Extracted = {
     computeEvents: [], channels: new Map(), settlements: [], offers: [], offerUses: [], transfers: [], accounts: new Map(),
-    providerModels: [], modelEvents: [], rewards: [], slashing: [], disputeOpens: [], disputeUpdates: [], agentSessions: new Map(),
-    vouchers: [], agentIdentities: new Map(),
+    providerModels: [], modelEvents: [], rewards: [], slashing: [], disputeOpens: [], disputeUpdates: [], vouchers: [],
   };
   const H = block.height;
   const see = (address: string | null | undefined): void => {
@@ -708,77 +705,7 @@ export async function extractCompute(block: ParsedBlock, opts: ExtractOptions): 
       out.slashing.push({ scope: "da", subject: provider, channelId: null, reason: "AuditMissed", amountPlanck: planck(d.slashed) ?? "0", blacklisted: null, height: H, eventIndex: ev.eventIndex, time: block.time, method });
     }
 
-    // — delegated spending keys: a paying key may spend on an owner's behalf —
-    if (section === "flopSessionKeys") {
-      const owner = str(d.owner);
-      const delegate = str(d.delegate);
-      if (owner && delegate) {
-        const key = `${owner}:${delegate}`;
-        let s = out.agentSessions.get(key);
-        if (!s) {
-          s = {
-            owner, delegate, createdHeight: H, createdAt: block.time, spendingCapPlanck: null, perTxLimitPlanck: null, dailyCapPlanck: null,
-            expiresAtBlock: null, calls: 0, spentPlanck: "0", status: null, statusAt: null, lastHeight: H,
-          };
-          out.agentSessions.set(key, s);
-        }
-        s.lastHeight = H;
-        const status = method === "SessionCreated" ? "active" : method === "SessionRevoked" ? "revoked" : method === "SessionExpired" ? "expired" : null;
-        if (status && notOlder(s.statusAt, H, ev.eventIndex)) {
-          s.status = status;
-          s.statusAt = [H, ev.eventIndex];
-        }
-        if (method === "SessionCreated") {
-          s.createdHeight = H;
-          s.createdAt = block.time;
-          s.spendingCapPlanck = planck(d.spendingCap);
-          s.perTxLimitPlanck = planck(d.perTxLimit);
-          s.dailyCapPlanck = planck(d.dailyCap);
-          s.expiresAtBlock = small(d.expiresAt);
-        } else if (method === "SessionCallExecuted") {
-          s.calls++;
-          s.spentPlanck = (BigInt(s.spentPlanck) + BigInt(planck(d.spent) ?? "0")).toString();
-        }
-      }
-    }
-
-    // — on-chain agent identity registry —
-    if (section === "agentIdentity") {
-      const agentId = lower(d.agentId);
-      if (agentId) {
-        let a = out.agentIdentities.get(agentId);
-        if (!a) {
-          a = {
-            agentId, owner: null, name: null, did: null, agentType: null, status: null, verifiedBy: null, verifiedHeight: null,
-            reputationScore: null, tasksCompleted: 0, taskFailures: 0, taskVolumePlanck: "0", registeredHeight: null, updatedHeight: H,
-          };
-          out.agentIdentities.set(agentId, a);
-        }
-        a.updatedHeight = H;
-        if (method === "AgentRegistered") {
-          a.owner = str(d.owner);
-          a.name = bytes(d.name);
-          a.did = bytes(d.did);
-          a.agentType = variant(d.agentType);
-          a.registeredHeight = H;
-          see(a.owner);
-        }
-        if (method === "AgentStatusChanged") a.status = variant(d.newStatus);
-        if (method === "AgentVerified") {
-          a.verifiedBy = str(d.verifiedBy);
-          a.verifiedHeight = H;
-        }
-        if (method === "AgentRevoked") a.status = "Revoked";
-        if (method === "ReputationEvent") a.reputationScore = small(d.newScore);
-        if (method === "TaskCompleted") {
-          if (d.success === true) a.tasksCompleted++;
-          else a.taskFailures++;
-          a.taskVolumePlanck = (BigInt(a.taskVolumePlanck) + BigInt(planck(d.flopVolume) ?? "0")).toString();
-        }
-      }
-    }
   }
-
   // Pass 4 — offer uses: every submitted offer, with its on-chain outcome.
   const failedOpenSeen = new Set<string>();
   for (const ev of block.events) {
@@ -801,6 +728,108 @@ export async function extractCompute(block: ParsedBlock, opts: ExtractOptions): 
       out.offerUses.push({ offerKey: open.offerKey, channelId, height: H, extIndex: open.extIndex, time: block.time, outcome: "accepted", error: null });
     } else if (ext?.success === false) {
       out.offerUses.push({ offerKey: open.offerKey, channelId: null, height: H, extIndex: open.extIndex, time: block.time, outcome: "failed", error: ext.error ?? null });
+    }
+  }
+  return out;
+}
+
+// ─── folds over inserted rows ───────────────────────────────────────────────
+
+/**
+ * Delegated spending keys (flopSessionKeys): an owner lets a delegate key
+ * spend within caps, so a channel's paying key may be acting for someone
+ * else — one reason a paying key is not an "agent". Folded from the events
+ * the indexer actually inserted, so the counts cannot double on a re-run.
+ */
+export function foldAgentSessions(inserted: FoldEvent[]): Map<string, AgentSessionRow> {
+  const out = new Map<string, AgentSessionRow>();
+  for (const ev of inserted) {
+    if (ev.section !== "flopSessionKeys") continue;
+    const d = ev.data as D;
+    const owner = str(d.owner);
+    const delegate = str(d.delegate);
+    if (!owner || !delegate) continue;
+    const key = `${owner}:${delegate}`;
+    let s = out.get(key);
+    if (!s) {
+      s = {
+        owner, delegate, createdHeight: null, createdAt: null, spendingCapPlanck: null, perTxLimitPlanck: null, dailyCapPlanck: null,
+        expiresAtBlock: null, calls: 0, spentPlanck: "0", status: null, statusAt: null, lastHeight: ev.height,
+      };
+      out.set(key, s);
+    }
+    s.lastHeight = Math.max(s.lastHeight, ev.height);
+    const status = methodStatus(ev.method);
+    if (status && notOlder(s.statusAt, ev.height, ev.eventIndex)) {
+      s.status = status;
+      s.statusAt = [ev.height, ev.eventIndex];
+    }
+    if (ev.method === "SessionCreated") {
+      s.createdHeight = ev.height;
+      s.createdAt = ev.time;
+      s.spendingCapPlanck = planck(d.spendingCap);
+      s.perTxLimitPlanck = planck(d.perTxLimit);
+      s.dailyCapPlanck = planck(d.dailyCap);
+      s.expiresAtBlock = small(d.expiresAt);
+    } else if (ev.method === "SessionCallExecuted") {
+      s.calls++;
+      s.spentPlanck = (BigInt(s.spentPlanck) + BigInt(planck(d.spent) ?? "0")).toString();
+    }
+  }
+  return out;
+}
+
+const methodStatus = (method: string): string | null =>
+  method === "SessionCreated" ? "active" : method === "SessionRevoked" ? "revoked" : method === "SessionExpired" ? "expired" : null;
+
+/** Per-block delta for an on-chain agent identity, folded from inserted events only. */
+export type AgentIdentityRow = {
+  agentId: string; owner: string | null; name: string | null; did: string | null; agentType: string | null;
+  /** Latest status named by these events. */
+  status: string | null; verifiedBy: string | null; verifiedHeight: number | null; reputationScore: number | null;
+  tasksCompleted: number; taskFailures: number; taskVolumePlanck: string; registeredHeight: number | null; updatedHeight: number;
+};
+
+/**
+ * The on-chain agent identity registry: what identities were declared and, by
+ * whom, verified. A registry entry is a declared identity, not proof that a
+ * key is an autonomous agent.
+ */
+export function foldAgentIdentities(inserted: FoldEvent[]): Map<string, AgentIdentityRow> {
+  const out = new Map<string, AgentIdentityRow>();
+  for (const ev of inserted) {
+    if (ev.section !== "agentIdentity") continue;
+    const d = ev.data as D;
+    const agentId = lower(d.agentId);
+    if (!agentId) continue;
+    let a = out.get(agentId);
+    if (!a) {
+      a = {
+        agentId, owner: null, name: null, did: null, agentType: null, status: null, verifiedBy: null, verifiedHeight: null,
+        reputationScore: null, tasksCompleted: 0, taskFailures: 0, taskVolumePlanck: "0", registeredHeight: null, updatedHeight: ev.height,
+      };
+      out.set(agentId, a);
+    }
+    a.updatedHeight = Math.max(a.updatedHeight, ev.height);
+    if (ev.method === "AgentRegistered") {
+      a.owner = str(d.owner);
+      a.name = bytes(d.name);
+      a.did = bytes(d.did);
+      a.agentType = variant(d.agentType);
+      a.registeredHeight = ev.height;
+    }
+    // Within a block, events are ordered; across blocks the indexer merges by height.
+    if (ev.method === "AgentStatusChanged") a.status = variant(d.newStatus);
+    if (ev.method === "AgentRevoked") a.status = "Revoked";
+    if (ev.method === "AgentVerified") {
+      a.verifiedBy = str(d.verifiedBy);
+      a.verifiedHeight = ev.height;
+    }
+    if (ev.method === "ReputationEvent") a.reputationScore = small(d.newScore);
+    if (ev.method === "TaskCompleted") {
+      if (d.success === true) a.tasksCompleted++;
+      else a.taskFailures++;
+      a.taskVolumePlanck = (BigInt(a.taskVolumePlanck) + BigInt(planck(d.flopVolume) ?? "0")).toString();
     }
   }
   return out;
