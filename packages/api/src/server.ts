@@ -19,6 +19,7 @@ import { registerComputeRoutes } from "./compute";
 import { registerProtocolRoutes } from "./protocol";
 import { registerObservatoryRoutes } from "./observatory";
 import { registerNetworkRoutes } from "./network";
+import { registerRelayRoutes } from "./relay";
 import { registerResponseCache, assetCacheControl } from "./responseCache";
 
 loadEnv();
@@ -77,6 +78,7 @@ registerComputeRoutes(fastify, { pool });
 registerProtocolRoutes(fastify, { pool });
 registerObservatoryRoutes(fastify, { pool });
 registerNetworkRoutes(fastify, { pool, rpc });
+registerRelayRoutes(fastify, { rpc });
 fastify.get("/api/v1/meta/endpoints", async () => apiCatalogJson());
 
 /** Which web bundle is deployed, so long-lived tabs can offer a reload. */

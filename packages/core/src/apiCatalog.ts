@@ -129,6 +129,16 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
   // ── Network and service ──
   { id: "endpoints", method: "GET", path: "/api/v1/endpoints", title: "RPC endpoint health", category: "Network", overview: true, tags: ["network", "rpc"], description: "Live probe of each configured RPC endpoint: healthy only if it names the expected chain and serves the expected genesis block.", response: "indexer_rpc, chain_finalized, endpoints[], api_rpc[], note" },
   { id: "config", method: "GET", path: "/api/v1/config", title: "Deployment configuration", category: "Network", tags: ["network"], description: "Chain identity, configured RPC endpoints (redacted), retention and collector settings, and the features this deployment provides.", response: "chain{}, rpc_endpoints[], indexer{}, features{}, notes[]" },
+  { id: "rpc", method: "GET", path: "/api/v1/rpc", title: "RPC relay: allowed methods", category: "Network", tags: ["rpc", "relay"],
+    description: "The read-only Substrate methods this explorer relays to its configured RPC endpoints. The public FLOP testnet RPC does not allow browser-direct requests, so the RPC console uses this relay for them.",
+    response: "methods[], note" },
+  { id: "rpc-call", method: "GET", path: "/api/v1/rpc/:method", title: "RPC relay: call", category: "Network", overview: true, tags: ["rpc", "relay"],
+    description: "Relay one whitelisted read-only method to the explorer's configured RPC under the API's own request budget. The answer is the node's answer. Anything outside the whitelist is refused without being sent.",
+    response: "{ method, params, result }",
+    parameters: [
+      { name: "method", location: "path", required: true, description: "A method from the relay list." },
+      { name: "params", location: "query", default: "[]", description: "Positional parameters as a JSON array (at most 4 KB, 16 simple values)." },
+    ] },
   { id: "meta-endpoints", method: "GET", path: "/api/v1/meta/endpoints", title: "This catalog", category: "Service", tags: ["service"], description: "The machine-readable list of every endpoint, its parameters and its response fields.", response: "{ base, categories[], endpoints[] }" },
   { id: "health", method: "GET", path: "/health", title: "Liveness", category: "Service", tags: ["service"], description: "Whether the API can reach its database.", response: "{ ok: true }" },
   { id: "version", method: "GET", path: "/api/v1/version", title: "Bundle version", category: "Service", tags: ["service"], description: "Which web bundle is deployed, so long-lived tabs can offer a reload.", response: "{ web: string | null }" },
