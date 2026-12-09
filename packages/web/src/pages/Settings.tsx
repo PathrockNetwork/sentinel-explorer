@@ -77,22 +77,26 @@ export function Settings({ d, theme, onTheme }: { d: Dashboard; theme: Theme; on
     finally { probing.current.delete(endpoint.url); }
   };
   const facts: [string, string | null][] = cfg ? [
-    ["Chain", `${cfg.chain.name}`], ["Currency", `${cfg.chain.currency.symbol} (${cfg.chain.currency.decimals} decimals)`],
-    ["Currency", `${cfg.chain.currency.symbol} (${cfg.chain.currency.decimals} decimals)`],
+    ["Chain", cfg.chain.name], ["Runtime", cfg.chain.spec_name], ["Genesis", cfg.chain.genesis_hash],
+    ["Currency", `${cfg.chain.currency.symbol} (${cfg.chain.currency.decimals} decimals)`], ["Address format", `SS58 prefix ${cfg.chain.ss58_prefix}`],
     ["Indexed head", cfg.indexer.head],
   ] : [];
   const firstBlock = d.net?.earliest_indexed ?? null;
+  const rawWindow = cfg ? cfg.indexer.raw_window_hours : 0;
+  // Each card states what this deployment really does; none describes a feature it lacks.
   const capabilityCards = cfg ? [
-    { name: "Finalized only", icon: "shield", status: "Enabled", tone: "ok", note: "Blocks are indexed once finalized; nothing is reorged out." },
-    { name: "Retention window", icon: "clock", status: cfg.indexer.retain_hours > 0 ? `${cfg.indexer.retain_hours} hours` : "No pruning", tone: "ok", note: "Rolling window kept in the database." },
-    { name: "Indexed history", icon: "archive", status: firstBlock != null ? `From ${fmt(firstBlock)}` : "Unknown", tone: firstBlock != null ? "ok" : "muted", note: d.net ? `${fmt(d.net.blocks_indexed)} blocks currently indexed.` : "No indexed starting height reported." },
-    { name: "RPC read-through", icon: "server", status: "Enabled", tone: "ok", note: "Older blocks and transactions are fetched from RPC on demand." },
-    { name: "Parent-chain context", icon: "chain", status: "Available", tone: "ok", note: "Parent block and send-tree fields reported by indexed rollup blocks." },
-    { name: "Data scope", icon: "file", status: "EVM + GenVM", tone: "ok", note: "Chain history, intelligent-contract source and methods, native events, and consensus receipts with validator rounds." },
+    { name: "Finalized only", icon: "shield", status: "Enabled", tone: "ok", note: "Blocks are indexed once finalized; nothing speculative is stored." },
+    { name: "Raw window", icon: "clock", status: rawWindow > 0 ? `${fmt(rawWindow)} hours` : "Unlimited", tone: "ok", note: "Raw extrinsics, events and transfers are swept after this; block summaries and hourly rollups stay." },
+    { name: "Compute history", icon: "archive", status: firstBlock != null ? `From ${fmt(firstBlock)}` : "Unknown", tone: firstBlock != null ? "ok" : "muted", note: d.net ? `Sessions, settlements, offers and rewards are kept for every indexed block (${fmt(d.net.blocks_indexed)} so far).` : "No indexed starting height reported." },
+    { name: "Signed offers", icon: "check", status: cfg.features.signed_offer_verification ? "Verified here" : "Not verified", tone: cfg.features.signed_offer_verification ? "ok" : "muted", note: "Every offer's miner signature is checked against the pallet preimage; the listing is never trusted." },
+    { name: "Off-chain collectors", icon: "wifi", status: cfg.indexer.off_chain_collectors ? "Enabled" : "Disabled", tone: cfg.indexer.off_chain_collectors ? "ok" : "muted", note: "Offer listing, gateway catalog, faucet limits and documentation statements, captured and hashed." },
+    { name: "Miner endpoints", icon: "monitor", status: cfg.features.miner_endpoint_probes ? "Probed" : "Not probed", tone: cfg.features.miner_endpoint_probes ? "ok" : "muted", note: "Reachability is only observed for miners with a verified signed endpoint ad." },
+    { name: "Chain-state snapshots", icon: "coins", status: cfg.features.storage_snapshots ? "Enabled" : "Disabled", tone: cfg.features.storage_snapshots ? "ok" : "muted", note: "Models, miner registration, validators and protocol totals are read from chain storage in the background." },
+    { name: "Read-through", icon: "server", status: "None", tone: "muted", note: "What is outside the indexed range or the raw window is reported as such, never fetched from RPC to fill a page." },
   ] : [];
   const indexer: { title: string; value: string; note: string; icon: string; extra?: ReactNode }[] = cfg ? [
-    { title: "Head tag", value: cfg.indexer.head, note: "Block tag the indexer follows.", icon: "shield" },
-    { title: "Retention", value: `${fmt(cfg.indexer.retain_hours)} hours`, note: "Older rows are pruned; analytics ranges stay inside it.", icon: "clock" },
+    { title: "Head tag", value: cfg.indexer.head, note: "What the indexer follows.", icon: "shield" },
+    { title: "Raw window", value: rawWindow > 0 ? `${fmt(rawWindow)} hours` : "Unlimited", note: "How long raw extrinsics, events and transfers are kept.", icon: "clock" },
     { title: "Backfill depth", value: `${fmt(Number(cfg.indexer.backfill_depth))} blocks`, note: "Blocks backfilled behind the head on start.", icon: "archive" },
     { title: "Database engine", value: cfg.indexer.database, note: "Storage for indexed chain data.", icon: "coins" },
     { title: "Explorer build", value: running ?? "Development", note: "The bundle running in this browser.", icon: "cube" },
@@ -107,10 +111,10 @@ export function Settings({ d, theme, onTheme }: { d: Dashboard; theme: Theme; on
     <Panel name="server" title="RPC Endpoints" description="Failover order for the endpoints feeding the indexer." aside={<a className="ste-action" href="#/endpoints">Network health ↗</a>}>
       <div className="ste-endpoint-scroll"><ResponsiveTable primaryColumn={1} className="ste-endpoint-table"><colgroup><col style={{ width: "4%" }} /><col style={{ width: "30%" }} /><col style={{ width: "14%" }} /><col style={{ width: "9%" }} /><col style={{ width: "17%" }} /><col style={{ width: "10%" }} /><col style={{ width: "16%" }} /></colgroup><thead><tr><th>#</th><th>Endpoint</th><th>Status</th><th title="Lower priorities are tried first">Priority</th><th>Latest height</th><th>Latency</th><th>Actions</th></tr></thead><tbody>{endpoints.map((endpoint, i) => <tr key={endpoint.url} className={endpoint.used_by_indexer ? "active" : ""}><td>{i + 1}</td><td><div className="ste-endpoint-name"><i className={endpoint.healthy ? "ok" : "bad"} /><span><strong title={endpoint.url}>{host(endpoint.url)}</strong><small title={endpoint.client ?? undefined}>{endpoint.client ?? endpoint.error ?? "—"}</small></span></div></td><td><Badge tone={endpoint.used_by_indexer ? "ok" : endpoint.healthy ? "muted" : "bad"}>{endpoint.used_by_indexer ? "Feeds indexer" : endpoint.healthy ? "Standby" : "Unhealthy"}</Badge></td><td><span className="ste-priority">{endpoint.priority}</span></td><td className="ste-number">{fmt(endpoint.height)}</td><td className={`ste-number ${endpoint.healthy ? "ok" : "muted"}`}>{endpoint.latency_ms === null ? "—" : `${endpoint.latency_ms} ms`}</td><td><div className="ste-endpoint-actions"><button type="button" className="ste-action" disabled={probes[endpoint.url] === "loading"} title="Probe the endpoint from this browser" onClick={() => void runProbe(endpoint)}>{probes[endpoint.url] === "loading" ? "Probing…" : "Probe"}</button><details className="ste-menu"><summary aria-label={`Actions for ${endpoint.url}`}>···</summary><div><a href={consoleLink(endpoint.url)}>Open RPC Console</a><Copy value={endpoint.url} label="Copy URL" /></div></details></div></td></tr>)}</tbody></ResponsiveTable></div>
       {!endpoints.length && pending(d.endpoints ? "No RPC endpoints reported." : "Loading endpoint list…")}
-      {Object.entries(probes).map(([url, probe]) => <div className="ste-probe-result" key={url} role="status"><strong>{host(url)}</strong><span className={probe !== "loading" && probe.state === "ok" ? "ok" : "warn"}>{probe === "loading" ? "Probing…" : probe.state === "ok" ? `${probe.chainName ?? "—"} · finalized ${fmt(probe.latest)} · finalized ${fmt(probe.finalized)} · ${probe.latencyMs} ms from this browser` : probe.error}</span></div>)}
-      <div className="ste-notice"><Icon name="info" /><p>The indexer uses the highest-priority healthy endpoint and fails over automatically; endpoints cannot be pinned from the explorer. Public gateways allow about {PUBLIC_RATE_LIMIT} requests per second per IP. Query them directly in the <a href="#/rpc">RPC Console</a>.</p></div>
+      {Object.entries(probes).map(([url, probe]) => <div className="ste-probe-result" key={url} role="status"><strong>{host(url)}</strong><span className={probe !== "loading" && probe.state === "ok" ? "ok" : "warn"}>{probe === "loading" ? "Probing…" : probe.state === "ok" ? `${probe.chainName ?? "—"} · finalized ${fmt(probe.finalized)}${probe.peers === null || probe.peers === undefined ? "" : ` · ${fmt(probe.peers)} peers`} · ${fmt(probe.latencyMs)} ms from this browser` : probe.error}</span></div>)}
+      <div className="ste-notice"><Icon name="info" /><p>The indexer uses the highest-priority healthy endpoint and fails over automatically; endpoints cannot be pinned from the explorer. The public testnet RPC is rate limited ({PUBLIC_RATE_LIMIT}), so the indexer keeps a conservative request budget. Query an endpoint directly in the <a href="#/rpc">RPC Console</a>.</p></div>
     </Panel>
-    <Panel name="cube" title="Data Coverage" description="What this deployment indexes and serves. Amber items are sampled because of public RPC limits; a private RPC turns them green.">
+    <Panel name="cube" title="Data Coverage" description="What this deployment indexes and serves. A greyed item is a capability this deployment does not have.">
       <div className="ste-capabilities">{capabilityCards.map(card => <div className={`ste-capability ${card.tone}`} key={card.name}><span className="ste-capability-icon"><Icon name={card.icon} /></span><div><strong>{card.name}</strong><b>{card.status}</b><small>{card.note}</small></div></div>)}</div>{!cfg && pending("Loading deployment configuration…")}
     </Panel>
     <Panel name="lock" title="Security / Access" description="Access and connection information.">
