@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 72" fill="none">
+  <defs>
+    <pattern id="pixels" patternUnits="userSpaceOnUse" width="4" height="4"><rect width="3.5" height="3.5" fill="#13dce1"/></pattern>
+  </defs>
+  <path stroke="#13dce1" d="M1 12V3h9m108 0h9v9m0 48v9h-9M10 69H1v-9"/>
+  <g fill="url(#pixels)">
+    <path d="M19 32h90v8h-4v8h-8v8h-8v4h-8v4H47v-4h-8v-4h-8v-8h-8v-8h-4zm8 8v4h8v8h8v4h8v4h26v-4h8v-4h8v-8h8v-4z" fill-rule="evenodd"/>
+    <path d="M36 17h4v-4h4v4h4v4h-4v4h-4v-4h-4zm23-8h4V5h4v4h4v4h-4v4h-4v-4h-4zm19 10h4v-4h4v4h4v4h-4v4h-4v-4h-4zM50 24h6v6h-6zM70 24h4v4h-4zM92 12h4v4h-4z"/>
+  </g>
+</svg>

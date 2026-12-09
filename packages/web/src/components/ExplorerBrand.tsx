@@ -1,5 +1,6 @@
 /** Shared explorer icons. */
 const paths = {
+  cpu: "M5 5h14v14H5zM8 1v4m4-4v4m4-4v4M8 19v4m4-4v4m4-4v4M1 8h4m-4 4h4m-4 4h4M19 8h4m-4 4h4m-4 4h4",
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
   file: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6",
   users: "M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3M16 4a4 4 0 0 1 0 8M22 21v-3a4 4 0 0 0-3-3.9M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
@@ -12,6 +13,7 @@ const paths = {
   database: "M21 5c0 2.2-4 4-9 4S3 7.2 3 5s4-4 9-4 9 1.8 9 4ZM3 5v14c0 2.2 4 4 9 4s9-1.8 9-4V5M3 12c0 2.2 4 4 9 4s9-1.8 9-4",
   check: "m6 12 4 4 8-9",
   calendar: "M4 5h16v16H4zM8 2v6M16 2v6M4 10h16",
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6M12 7v.5",
   bars: "M3 13h3v8H3zM10 7h3v14h-3zM17 3h3v18h-3z",
   grid: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   consensus: "M12 2v5M12 7l-7 5v8M12 7l7 5v8M12 7v14M3 20v-6h4v6M17 20v-6h4v6",

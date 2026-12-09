@@ -11,6 +11,7 @@ import "./appearance.css";
 import "./theme.css";
 import "./sidebar.css";
 import "./responsive.css";
+import "./network-theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

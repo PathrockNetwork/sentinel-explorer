@@ -38,7 +38,7 @@ import { href, readRoute } from "./useRoute";
 export type Theme = "dark" | "light" | "system";
 
 const TITLES: Record<PageId, string> = {
-  overview: "FLOP Overview",
+  overview: "Network overview",
   blocks: "Blocks",
   extrinsics: "Extrinsics",
   events: "Events",
@@ -64,7 +64,7 @@ const TITLES: Record<PageId, string> = {
 };
 
 const SUBTITLES: Record<PageId, string> = {
-  overview: "Key stats, the latest finalized blocks and extrinsics, and indexer health.",
+  overview: "Key stats, latest finalized blocks and extrinsics, and compute health for the FLOP network — decentralized compute for AI agents.",
   blocks: "Finalized blocks with their decoded extrinsics and events.",
   extrinsics: "Decoded finalized calls, filterable by call and signer.",
   events: "Decoded finalized events, filterable by section and method.",
@@ -293,7 +293,7 @@ export default function App() {
               </button>
               <EndpointSwitcher d={d} compact />
               <LiveButton live={live} onToggle={() => setLive((l) => !l)} />
-              <a className="ov-rpc-latency" href="#/endpoints" title="Latest server-side RPC probe latency">{rpcLatency(d)}</a>
+              <a className="ov-rpc-latency" href="#/endpoints" title="Latest server-side RPC probe latency"><ExplorerIcon name="bars" />{rpcLatency(d)}</a>
               <button type="button" onClick={() => setTheme(appliedTheme === "dark" ? "light" : "dark")} aria-label="Toggle theme" style={iconButton}>
                 <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                   <path d={appliedTheme === "dark" ? "M14.5 11.5A5.5 5.5 0 018.5 5.5a5.5 5.5 0 00.8 10.9 5.5 5.5 0 005.2-4.9z" : "M10 3.5v1.6M10 14.9v1.6M3.5 10h1.6M14.9 10h1.6M5.6 5.6l1.1 1.1M13.3 13.3l1.1 1.1M14.4 5.6l-1.1 1.1M6.7 13.3l-1.1 1.1M13 10a3 3 0 11-6 0 3 3 0 016 0z"} />
@@ -313,10 +313,11 @@ export default function App() {
           <div className="page-heading">
             <div>
               {page === "rpc" && <div className="direct-rpc-breadcrumb"><span>Home</span><b>›</b><strong>RPC Console</strong></div>}
-              <h1>{TITLES[page]}</h1>
+              <span className="network-kicker">{chainName}</span>
+              <h1>{TITLES[page]}<span className="heading-cursor" aria-hidden="true">_</span></h1>
               <span className="page-subtitle">{SUBTITLES[page]}</span>
             </div>
-            <span className="slogan">{chainName}<small>Explore the decentralized compute economy</small></span>
+            <div className="network-art"><img src="/compute-bowl.svg" alt="" width="128" height="72" /><span>Food<br />for<br />AI agents</span></div>
           </div>
 
           <div className="mobile-overview-status">

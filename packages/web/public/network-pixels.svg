@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120" viewBox="0 0 160 120">
+  <defs>
+    <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="7" height="7" rx=".4" fill="#13cdd0"/></pattern>
+  </defs>
+  <g fill="url(#grid)">
+    <path opacity=".19" d="M0 110h20v10H0zm20-20h20v10H20zm20-10h20v10H40zm20-20h10v20H60zm20-10h20v10H80zm20-20h10v10h-10zm20-10h10v10h-10zm20-20h20v10h-20z"/>
+    <path opacity=".09" d="M0 90h20v20H0zm20-10h20v10H20zm20-20h20v20H40zm20-10h20v10H60zm20-20h20v20H80zm20-20h20v20h-20zm20-10h20v20h-20z"/>
+    <path opacity=".04" d="M0 60h20v30H0zm20-20h20v40H20zm20-10h20v30H40zm20-20h20v40H60zm20-10h20v30H80zm20 0h20v10h-20z"/>
+  </g>
+</svg>
