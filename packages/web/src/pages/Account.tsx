@@ -20,7 +20,7 @@ export function Account({ address, live }: { address: string; live: boolean }) {
   const q = useLoad(() => getAccount(address), address);
   const a: AccountView | null = q.data;
   const extrinsics = useLive(() => getExtrinsics({ signer: address, limit: 10 }), [address], live && !!a, 6_000, `account:exts:${address}`);
-  const transfers = useLive(() => getTransfers(address, 10), [address], live && !!a, 6_000, `account:transfers:${address}`);
+  const transfers = useLive(() => getTransfers({ address, limit: 10 }), [address], live && !!a, 6_000, `account:transfers:${address}`);
   if (!valid) return <Section><EmptyState title="Not a valid address" text="Enter an SS58 address (this network uses prefix 42)." /></Section>;
   if (q.notFound) return <Section><DetailHeader back={{ to: href("overview"), label: "Back to overview" }} title="Account" id={address} /><EmptyState title="Not observed" text="This explorer has no indexed record of this account and the chain holds no balance record for it." /></Section>;
   if (q.error && !a) return <Section><EmptyState title="Could not load this account" text={q.error} /></Section>;
