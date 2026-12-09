@@ -1,8 +1,8 @@
 /**
- * Endpoint status — the Secret explorer's switcher, read-only for GenLayer.
+ * Endpoint status: which chain this is and which RPC feeds the indexer.
  *
- * The public GenLayer gateways are not ours to pin: the indexer fails over across
- * them by priority on its own. So the panel reports which one feeds the
+ * The configured RPC endpoints are not ours to pin: the indexer fails over
+ * across them by priority on its own. So the panel reports which one feeds the
  * indexer and how each is doing, and says plainly that it is informational.
  */
 import { useEffect, useRef, useState } from "react";
@@ -29,7 +29,9 @@ export function EndpointSwitcher({ d, compact = false }: { d: Dashboard; compact
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
   }, [open]);
 
-  if (endpoints.length === 0) return <a className="ov-chain-badge" href="#/endpoints"><i />Bradbury Testnet</a>;
+  // The chain's name comes from the indexed network row; it is never assumed.
+  const chainName = d.config?.chain.name ?? "FLOP Testnet";
+  if (endpoints.length === 0) return <a className="ov-chain-badge" href="#/endpoints"><i />{chainName}</a>;
 
   const dot = active ? (active.healthy ? OK : BAD) : TX3;
 
@@ -56,7 +58,7 @@ export function EndpointSwitcher({ d, compact = false }: { d: Dashboard; compact
         }}
       >
         <span style={{ width: 6, height: 6, borderRadius: "50%", background: dot, flex: "none" }} />
-        {compact ? "Bradbury Testnet" : active ? host(active.url) : "no endpoint"}
+        {compact ? chainName : active ? host(active.url) : "no endpoint"}
         {!compact && <span style={{ font: `400 13px/1 ${mono}`, color: TX3 }}>
           {active?.latency_ms !== null && active?.latency_ms !== undefined
             ? `${active.latency_ms}ms`
@@ -83,7 +85,7 @@ export function EndpointSwitcher({ d, compact = false }: { d: Dashboard; compact
           <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--line)" }}>
             <div style={{ font: `600 14px/1 ${sans}`, color: TX }}>RPC endpoints</div>
             <div style={{ font: `400 13px/1.45 ${sans}`, color: TX3, marginTop: 4 }}>
-              Public GenLayer gateways, in priority order. The indexer reads finalized blocks from the
+              Configured RPC endpoints, in priority order. The indexer reads finalized blocks from the
               first healthy one and fails over automatically.
             </div>
           </div>
