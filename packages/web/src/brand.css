@@ -162,7 +162,7 @@ body {
 }
 .rpc-connect-button:hover,
 .rpc-execute-button:hover {
-  background: #0c0bd1;
+  background: var(--brand);
 }
 .rpc-endpoint-card,
 .rpc-method-card,
@@ -251,12 +251,19 @@ body {
   fill: var(--chart);
 }
 
-/* Sentinel wordmark (self-contained vector + label). */
-.sentinel-wordmark { display: inline-flex; align-items: center; gap: 8px; }
-.sentinel-wordmark b {
-  font: 700 15px/1 "Inter Variable", Inter, system-ui, sans-serif;
-  letter-spacing: .18em;
-  color: var(--tx);
+@font-face {
+  font-family: "Space Mono";
+  src: url("/fonts/space-mono/bold-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
 }
-.explorer-app .side .sentinel-wordmark b { font-size: 16px; }
-.mobile-header-brand .sentinel-wordmark svg { width: 20px; height: 20px; }
+
+.flop-wordmark {
+  display: block;
+  width: 144px;
+  max-width: 100%;
+  height: auto;
+  background: #0a1128;
+}
+.mobile-header-brand .flop-wordmark { width: 96px; }

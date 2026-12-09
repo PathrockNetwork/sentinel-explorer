@@ -20,7 +20,7 @@ import { Rewards, Vouchers } from "./pages/Economy";
 import { Verification } from "./pages/Verification";
 import { Observatory } from "./pages/Observatory";
 import { Reports } from "./pages/Reports";
-import { ExplorerHorizon, SentinelWordmark } from "./components/ExplorerBrand";
+import { ExplorerIcon, FlopWordmark } from "./components/ExplorerBrand";
 import { ApiDocs } from "./pages/ApiDocs";
 import { Settings } from "./pages/Settings";
 import { DirectRpc } from "./pages/DirectRpc";
@@ -36,7 +36,7 @@ import { href, readRoute } from "./useRoute";
 export type Theme = "dark" | "light" | "system";
 
 const TITLES: Record<PageId, string> = {
-  overview: "Sentinel Overview",
+  overview: "FLOP Overview",
   offers: "Compute market",
   miners: "Miners",
   models: "Models",
@@ -261,8 +261,8 @@ export default function App() {
 
         <main ref={mainRef} className="main-content" style={{ flex: 1, minWidth: 0, padding: "0 28px 12px", display: "flex", flexDirection: "column" }}>
           <header className="topbar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, padding: "20px 0 18px" }}>
-            <div className="mobile-header-brand" aria-label="Sentinel Explorer by Pathrock Network">
-              <SentinelWordmark />
+            <div className="mobile-header-brand" aria-label="FLOP Explorer by Pathrock Network">
+              <FlopWordmark />
               <div><span>EXPLORER</span><small>by Pathrock Network</small></div>
             </div>
             <form
@@ -300,12 +300,11 @@ export default function App() {
                 <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M7 11l6-3M7 9l6 3M15 5.5a1.8 1.8 0 11-3.6 0 1.8 1.8 0 013.6 0zM8.6 10a1.8 1.8 0 11-3.6 0 1.8 1.8 0 013.6 0zM15 14.5a1.8 1.8 0 11-3.6 0 1.8 1.8 0 013.6 0z" /></svg>
                 {copied === window.location.href ? "Copied" : "Share"}
               </button>
-              <a className="ov-settings-avatar" href="#/settings" aria-label="Open explorer settings" title="Explorer settings">S</a>
+              <a className="ov-settings-avatar" href="#/settings" aria-label="Open explorer settings" title="Explorer settings"><ExplorerIcon name="settings" /></a>
             </div>
           </header>
 
           <div className="page-heading">
-            <ExplorerHorizon />
             <div>
               {page === "rpc" && <div className="direct-rpc-breadcrumb"><span>Home</span><b>›</b><strong>RPC Console</strong></div>}
               <h1>{TITLES[page]}</h1>
@@ -343,7 +342,7 @@ export default function App() {
         </main>
       </div>
 
-      <a className="feedback-button" href="mailto:nwrobj@gmail.com?subject=Sentinel%20explorer%20feedback&body=(what%20looks%20wrong%2C%20on%20which%20page)%3A%20" title="Report wrong data or suggest something" style={{ position: "fixed", right: 18, bottom: 18, zIndex: 40, ...pillButton(TX2) }}>
+      <a className="feedback-button" href="mailto:nwrobj@gmail.com?subject=FLOP%20explorer%20feedback&body=(what%20looks%20wrong%2C%20on%20which%20page)%3A%20" title="Report wrong data or suggest something" style={{ position: "fixed", right: 18, bottom: 18, zIndex: 40, ...pillButton(TX2) }}>
         <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M17 6.5v7a2 2 0 01-2 2H8l-4 3v-3H5a2 2 0 01-2-2v-7a2 2 0 012-2h10a2 2 0 012 2z" /><path d="M8 9h4M8 11.5h2.5" /></svg>
         Feedback
       </a>

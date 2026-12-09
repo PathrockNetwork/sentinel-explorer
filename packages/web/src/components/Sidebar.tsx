@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { ExplorerIcon, SentinelWordmark } from "./ExplorerBrand";
+import { ExplorerIcon, FlopWordmark } from "./ExplorerBrand";
 
 /**
  * Navigation, grouped the way the product proposal groups its information
@@ -221,7 +221,7 @@ export function Sidebar({ page, go, mobileOpen, onNavigate }: {
       <button type="button" className="sidebar-close" aria-label="Close navigation" onClick={onNavigate}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
-      <div className="brand-lockup secret-brand-lockup"><SentinelWordmark/><span className="secret-explorer-label">EXPLORER</span></div>
+      <div className="brand-lockup secret-brand-lockup"><FlopWordmark/><span className="secret-explorer-label">EXPLORER</span></div>
       <div className="brand-by">by Pathrock Network</div>
       <nav aria-label="Primary navigation" onScroll={() => { if (!compact) setOpenCategory(null); }}>
         <a data-nav-root href="#/overview" className={page === "overview" ? "active" : undefined}
