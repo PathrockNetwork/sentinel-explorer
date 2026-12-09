@@ -97,7 +97,7 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
   /** Network overview of the compute economy over a window, with each metric's definition. */
   app.get("/api/v1/compute/overview", async (req) => {
     const h = hoursOf(query(req), 24, 720);
-    const [hours, locked, offers, rewards, fees, snapshot, range, populations] = await Promise.all([
+    const [hours, locked, offers, rewards, fees, snapshot, range, populations, listed] = await Promise.all([
       q(
         `select sum(channels_opened)::float8 as channels_opened, sum(channels_settled)::float8 as channels_settled,
                 sum(channels_refunded)::float8 as channels_refunded, sum(channels_voided)::float8 as channels_voided,
@@ -116,6 +116,8 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
       heightRange(pool, h),
       q(`select count(*)::int as seen, count(registered_height)::int as registered, count(benchmark_cap)::int as calibrated,
                 count(*) filter (where blacklisted)::int as blacklisted from providers`),
+      // Miners whose offers carry an endpoint URL from the listing (reported, not verified).
+      q(`select count(distinct provider)::int as n from compute_offers where jsonb_typeof(venue) = 'string' and venue #>> '{}' ~ '^https://'`),
     ]);
     const hr = hours.rows[0] ?? {};
     const r = range;
@@ -166,8 +168,9 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
       populations: {
         providers_seen: Number(p.seen ?? 0), registered: Number(p.registered ?? 0), calibrated: Number(p.calibrated ?? 0),
         blacklisted: Number(p.blacklisted ?? 0), advertising: Number(offers.rows[0]?.providers ?? 0),
+        with_listed_endpoint: Number(listed.rows[0]?.n ?? 0), reachable: null,
         registration_snapshot: await registrationCoverage(),
-        note: "Registered, calibrated, advertising and settling are different populations of miners, not ranks; providers_seen counts every account named by a compute event or call. `registered` counts miners whose registry row has been read (see registration_snapshot).",
+        note: "Registered, calibrated, advertising and settling are different populations of miners, not ranks; providers_seen counts every account named by a compute event or call. `registered` counts miners whose registry row has been read (see registration_snapshot). with_listed_endpoint counts miners whose offers carry an endpoint URL from the listing — reported, not verified. `reachable` is null: no miner endpoint is probed, because no observed source provides the miner's signed endpoint ad.",
       },
       protocol_reported: {
         observed_at: snapshot.rows[0]?.observed_at ?? null,
@@ -439,7 +442,8 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
               sum(h.work_gn)::numeric as work_gn, sum(h.disputes_opened)::int as disputes_opened, sum(h.fraud_upheld)::int as fraud_upheld,
               sum(h.failed_acks)::int as failed_acks, sum(h.ghost_completed)::int as ghost_completed, sum(h.ghost_expired)::int as ghost_expired,
               sum(h.offers_accepted)::int as offers_accepted,
-              exists (select 1 from compute_offers o where o.provider = p.address and o.state = 'live' and o.signature_valid) as advertising
+              exists (select 1 from compute_offers o where o.provider = p.address and o.state = 'live' and o.signature_valid) as advertising,
+              (select distinct venue #>> '{}' from compute_offers o where o.provider = p.address and jsonb_typeof(o.venue) = 'string' and venue #>> '{}' ~ '^https://') is not null as listed_endpoint
        from provider_hourly h join providers p on p.address = h.provider
        where ${conds.join(" and ")} group by p.address order by ${sort[params.sort ?? "paid"] ?? sort.paid!} limit $${values.length + 1} offset $${values.length + 2}`,
       [...values, limit, offset],
@@ -451,6 +455,8 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
         address: r.address, registered_height: num(r.registered_height), is_active: flag(r.is_active), self_stake_planck: amount(r.self_stake_planck),
         delegated_stake_planck: amount(r.delegated_stake_planck), commission_rate_ppm: r.commission_rate_ppb === null ? null : r.commission_rate_ppb / 1000,
         assurance_tier: r.assurance_tier, calibration_version: r.calibration_version, cap_gflops_per_sec: amount(r.cap_gflops_per_sec), blacklisted: r.blacklisted,
+        // The offer listing attaches an endpoint URL to this miner's offers: reported, not verified.
+        listed_endpoint: r.listed_endpoint === true,
         channels_opened: Number(r.channels_opened), channels_settled: Number(r.channels_settled), channels_refunded: Number(r.channels_refunded),
         payment_planck: amount(r.payment_planck), refund_planck: amount(r.refund_planck), slash_planck: amount(r.slash_planck), work_gn: amount(r.work_gn),
         disputes_opened: Number(r.disputes_opened), fraud_upheld: Number(r.fraud_upheld), failed_acks: Number(r.failed_acks),
@@ -494,13 +500,14 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
        from provider_hourly where provider = $1`,
       [address],
     )).rows[0];
-    const [modelsRows, offers, recent, slashing, listed] = await Promise.all([
+    const [modelsRows, offers, recent, slashing, listed, endpoints] = await Promise.all([
       q(`select pm.model_hash, m.registry_name, m.gateway_id, pm.gpu_model, pm.vram_gb, pm.tee_type, pm.status, pm.registered_height, pm.updated_height
          from provider_models pm left join models m on m.model_hash = pm.model_hash where pm.provider = $1 order by pm.registered_height desc nulls last limit 100`, [address]),
       q(`select count(*)::int as live, min(min_escrow_planck)::numeric as min_escrow, max(max_turns)::int as max_turns from compute_offers where provider = $1 and state = 'live' and signature_valid`, [address]),
       q(`select ${CHANNEL_COLS} from compute_channels where provider = $1 order by opened_height desc limit 10`, [address]),
       q(`select scope, reason, amount_planck, height, method from slashing_records where subject = $1 order by height desc limit 20`, [address]),
       q(`select reported_facts from compute_offers where provider = $1 and reported_facts is not null order by last_seen_at desc limit 1`, [address]),
+      q(`select distinct venue #>> '{}' as url from compute_offers where provider = $1 and jsonb_typeof(venue) = 'string' and venue #>> '{}' ~ '^https://' order by 1`, [address]),
     ]);
     const s = sums.rows[0] ?? {};
     const coverage = await registrationCoverage();
@@ -532,10 +539,13 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
       recent_channels: recent.rows.map(channelJson),
       slashing: slashing.rows.map((r: Row) => ({ ...r, height: Number(r.height), amount_planck: amount(r.amount_planck) })),
       listed_facts: listed.rows[0]?.reported_facts ?? null,
+      // URLs the offer listing attaches to this miner's offers. No observed source returns the
+      // miner's signed endpoint ad, so these are shown as reported and are never probed.
+      listed_endpoints: endpoints.rows.map((e: Row) => e.url),
       definitions: { compute_revenue: metricRef("compute_revenue"), work_gn: metricRef("work_gn") },
       notes: [
         "Activity counts are what this explorer indexed; `indexed_total` starts where its coverage starts.",
-        "No public miner endpoint is recorded unless a signed endpoint ad was verified; reachability is therefore not observed.",
+        "Reachability is not observed: no observed source provides the miner's signed endpoint ad, so no miner endpoint is probed. Any endpoint under listed_endpoints is the offer listing's own, unverified assertion.",
         "listed_facts are what the offer listing asserts about this miner (reported, not verified here).",
       ],
     };
