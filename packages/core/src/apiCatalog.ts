@@ -60,7 +60,11 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     response: "{ type, id }", parameters: [{ name: "q", location: "query", required: true, description: "Free-text query." }] },
 
   // ── Chain ──
-  { id: "blocks", method: "GET", path: "/api/v1/blocks", title: "Blocks", category: "Chain", overview: true, tags: ["blocks"], description: "Finalized blocks, newest first, with per-block fee, tip, transfer and signer summaries.", response: "blocks[]", parameters: [limit, before] },
+  { id: "blocks", method: "GET", path: "/api/v1/blocks", title: "Blocks", category: "Chain", overview: true, tags: ["blocks"], description: "Finalized blocks, newest first, with per-block fee, tip, transfer and signer summaries.", response: "blocks[], plus total, page and at in numbered-page mode", parameters: [limit, before,
+    { name: "page", location: "query", min: 1, description: "Numbered page of indexed blocks. Omit before when using page." },
+    { name: "order", location: "query", choices: ["newest", "oldest"], default: "newest", description: "Height order for numbered pages." },
+    { name: "hours", location: "query", choices: ["24", "168", "720"], description: "Filter numbered pages by block time. Omit for all history." },
+    { name: "at", location: "query", description: "Reuse the ISO timestamp returned with a numbered page to keep the same window and ingestion cutoff." }] },
   { id: "block", method: "GET", path: "/api/v1/blocks/:id", title: "Block detail", category: "Chain", tags: ["blocks"],
     description: "One block with its decoded extrinsics and events while they are inside the raw window; the block summary itself is kept forever.", response: "block, raw_retained, extrinsics[], events[], event_kinds[], note?",
     parameters: [{ name: "id", location: "path", required: true, description: "Block height or 0x block hash." }] },

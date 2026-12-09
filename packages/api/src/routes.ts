@@ -124,9 +124,30 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     };
   });
 
-  app.get("/api/v1/blocks", async (req) => {
-    const { before, limit } = query(req);
+  app.get("/api/v1/blocks", async (req, reply) => {
+    const { before, limit, page, order = "newest", hours, at } = query(req);
     const n = limitOf({ limit });
+    if (page !== undefined) {
+      if (!/^[1-9]\d{0,8}$/.test(page) || before !== undefined) return bad(reply, "Use a positive page number without a cursor.");
+      if (order !== "newest" && order !== "oldest") return bad(reply, "Order must be newest or oldest.");
+      if (hours !== undefined && !["24", "168", "720"].includes(hours)) return bad(reply, "Use a 24, 168 or 720 hour window.");
+      const atMs = at === undefined ? Date.now() : Date.parse(at);
+      if (!Number.isFinite(atMs) || atMs > Date.now() || atMs < 0) return bad(reply, "Invalid block list snapshot.");
+      const snapshot = new Date(atMs).toISOString();
+      const direction = order === "oldest" ? "asc" : "desc";
+      const window = hours === undefined ? "" : "and time between $1::timestamptz - make_interval(hours => $4) and $1::timestamptz";
+
+      // Count and page in one MVCC snapshot. Keep the requested time bound when
+      // navigating, so newly ingested blocks do not shift page boundaries.
+      const { rows } = await q(`with matching as not materialized (
+          select ${BLOCK_COLS} from blocks where ingested_at <= $1::timestamptz ${window}
+        ), tally as (select count(*) as total from matching),
+        bounds as (select total, least($2::bigint, greatest(1, (total + $3::int - 1) / $3::int)) as page from tally)
+        select bounds.total, bounds.page, b.* from bounds left join lateral (
+          select * from matching order by height ${direction} limit $3 offset ((bounds.page - 1) * $3)
+        ) b on true order by b.height ${direction}`, hours === undefined ? [snapshot, page, n] : [snapshot, page, n, Number(hours)]);
+      return { blocks: rows.filter(r => r.height != null).map(blockJson), total: Number(rows[0]!.total), page: Number(rows[0]!.page), at: snapshot };
+    }
     const { rows } = await q(`select ${BLOCK_COLS} from blocks ${before ? "where height < $2" : ""} order by height desc limit $1`, before ? [n, Number(before)] : [n]);
     return { blocks: rows.map(blockJson) };
   });
