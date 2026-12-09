@@ -1,0 +1,1 @@
+ALTER TABLE "agent_sessions" ALTER COLUMN "created_height" DROP NOT NULL;

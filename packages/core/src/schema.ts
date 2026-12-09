@@ -637,7 +637,8 @@ export const agentSessions = pgTable(
   {
     owner: text("owner").notNull(),
     delegate: text("delegate").notNull(),
-    createdHeight: height("created_height").notNull(),
+    /** Null when the session was created before this explorer's coverage began. */
+    createdHeight: height("created_height"),
     createdAt: tz("created_at"),
     spendingCapPlanck: numeric("spending_cap_planck"),
     perTxLimitPlanck: numeric("per_tx_limit_planck"),

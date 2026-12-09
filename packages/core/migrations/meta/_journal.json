@@ -8,6 +8,13 @@
       "when": 1796781770878,
       "tag": "0000_sentinel_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796829074046,
+      "tag": "0001_agent_session_created_nullable",
+      "breakpoints": true
     }
   ]
 }
