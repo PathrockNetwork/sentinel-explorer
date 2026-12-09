@@ -50,7 +50,8 @@ export function registerNetworkRoutes(app: FastifyInstance, deps: { pool: pg.Poo
             ]);
             const header = await client.call<any>("chain_getHeader", [headHash]);
             const version = await client.call<string>("system_version", []).catch(() => null);
-            const healthy = (!!expected || !!genesis) && name === (expected ?? name) && (!genesis || block0 === genesis);
+            // A chain name is a label; identity is the genesis block. Both must be known and match.
+            const healthy = !!expected && !!genesis && name === expected && block0 === genesis;
             return {
               url: redactUrl(url), healthy, latency_ms: Date.now() - started, height: header ? hexNum(header.number) : null,
               client: version ?? null, chain: name, genesis_matches: genesis ? block0 === genesis : null, error: null as string | null,

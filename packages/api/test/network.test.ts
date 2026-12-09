@@ -2,42 +2,69 @@ import { afterEach, expect, it, vi } from "vitest";
 import Fastify from "fastify";
 import { JsonRpc } from "@sentinel-explorer/core";
 import { registerNetworkRoutes } from "../src/network";
-import type pg from "pg";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-it("marks an RPC healthy only when it serves the expected chain identity", async () => {
+const GENESIS = "0x" + "cd".repeat(32);
+
+/** An RPC that names "FLOP Testnet" at height 16 and serves the given genesis block. */
+function appFor(servesGenesis: string, indexed: { name: string; genesis: string } | null) {
   vi.stubEnv("RPC_URLS", "https://rpc.example.org");
-  vi.spyOn(JsonRpc.prototype, "batch").mockImplementation(
-    async (calls: { method: string }[]) =>
-      calls.map((c) => (c.method === "system_chain" ? "FLOP Testnet" : "0x" + "ab".repeat(32))),
-  );
-  vi.spyOn(JsonRpc.prototype, "call").mockResolvedValue("0x" + "cd".repeat(32) as never);
+  vi.spyOn(JsonRpc.prototype, "batch").mockResolvedValue(["FLOP Testnet", "0x" + "ab".repeat(32), servesGenesis] as never);
+  vi.spyOn(JsonRpc.prototype, "call").mockResolvedValue({ number: "0x10" } as never);
   const app = Fastify();
-  registerNetworkRoutes(app, {
-    pool: { query: async () => ({ rows: [] }) } as unknown as pg.Pool,
-    rpc: new JsonRpc(["https://rpc.example.org"], 10),
-  });
+  const pool = { query: vi.fn(async () => ({ rows: indexed ? [{ name: indexed.name, genesis_hash: indexed.genesis }] : [] })) } as never;
+  registerNetworkRoutes(app, { pool, rpc: new JsonRpc(["https://rpc.example.org"], 10) });
+  return app;
+}
+
+const endpoint = async (app: ReturnType<typeof Fastify>) => {
   try {
     const res = await app.inject("/api/v1/endpoints");
-    expect(res.json().endpoints[0]).toMatchObject({ healthy: true, error: null });
+    expect(res.statusCode).toBe(200);
+    return res.json().endpoints[0];
+  } finally {
+    await app.close();
+  }
+};
+
+it("is healthy only when the endpoint names the indexed chain and serves its genesis block", async () => {
+  const e = await endpoint(appFor(GENESIS, { name: "FLOP Testnet", genesis: GENESIS }));
+  expect(e).toMatchObject({ healthy: true, genesis_matches: true, height: 16, chain: "FLOP Testnet", error: null, priority: 1 });
+});
+
+it("is not healthy when the endpoint serves another genesis, even under the right chain name", async () => {
+  const e = await endpoint(appFor("0x" + "ef".repeat(32), { name: "FLOP Testnet", genesis: GENESIS }));
+  expect(e).toMatchObject({ healthy: false, genesis_matches: false, height: 16 });
+});
+
+it("is not healthy under the right genesis when it names another chain", async () => {
+  vi.stubEnv("RPC_URLS", "https://rpc.example.org");
+  vi.spyOn(JsonRpc.prototype, "batch").mockResolvedValue(["Other Testnet", "0x" + "ab".repeat(32), GENESIS] as never);
+  vi.spyOn(JsonRpc.prototype, "call").mockResolvedValue({ number: "0x10" } as never);
+  const app = Fastify();
+  registerNetworkRoutes(app, { pool: { query: async () => ({ rows: [{ name: "FLOP Testnet", genesis_hash: GENESIS }] }) } as never, rpc: new JsonRpc(["https://rpc.example.org"], 10) });
+  try {
+    expect((await app.inject("/api/v1/endpoints")).json().endpoints[0]).toMatchObject({ healthy: false, genesis_matches: true, chain: "Other Testnet" });
   } finally {
     await app.close();
   }
 });
 
-it("reports an endpoint unhealthy when it names a different chain", async () => {
+it("does not claim health when no network has been indexed yet: a name alone is not an identity", async () => {
+  const e = await endpoint(appFor(GENESIS, null));
+  expect(e).toMatchObject({ healthy: false, genesis_matches: null, chain: "FLOP Testnet" });
+});
+
+it("reports an unreachable endpoint as unhealthy with its error", async () => {
   vi.stubEnv("RPC_URLS", "https://rpc.example.org");
-  vi.spyOn(JsonRpc.prototype, "batch").mockResolvedValue(["Other Testnet", "0x" + "ab".repeat(32)] as never);
-  vi.spyOn(JsonRpc.prototype, "call").mockResolvedValue("0x" + "cd".repeat(32) as never);
+  vi.spyOn(JsonRpc.prototype, "batch").mockRejectedValue(new Error("ECONNREFUSED"));
   const app = Fastify();
-  registerNetworkRoutes(app, {
-    pool: { query: async () => ({ rows: [] }) } as unknown as pg.Pool,
-    rpc: new JsonRpc(["https://rpc.example.org"], 10),
-  });
+  registerNetworkRoutes(app, { pool: { query: async () => ({ rows: [] }) } as never, rpc: new JsonRpc(["https://rpc.example.org"], 10) });
   try {
-    const res = await app.inject("/api/v1/endpoints");
-    expect(res.json().endpoints[0]).toMatchObject({ healthy: false, error: null });
+    const e = (await app.inject("/api/v1/endpoints")).json().endpoints[0];
+    expect(e).toMatchObject({ healthy: false, latency_ms: null, height: null });
+    expect(e.error).toMatch(/ECONNREFUSED/);
   } finally {
     await app.close();
   }
