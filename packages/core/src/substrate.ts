@@ -14,7 +14,7 @@
 import { TypeRegistry } from "@polkadot/types";
 import { Metadata, expandMetadata } from "@polkadot/types/metadata";
 import { decodeAddress, encodeAddress } from "@polkadot/util-crypto";
-import { u8aToHex } from "@polkadot/util";
+import { hexToU8a, u8aToHex } from "@polkadot/util";
 import type { JsonRpc } from "./rpc";
 
 export const DEFAULT_SS58_PREFIX = 42;
@@ -32,7 +32,36 @@ export type Runtime = {
   registry: TypeRegistry;
   /** decorated storage — calling an entry with its map args derives its key. */
   query: ReturnType<typeof expandMetadata>["query"];
+  /**
+   * Event field names by `section.method` (both lower-cased), from the pallet
+   * event type definitions. v17 does not expose them on the per-event meta.
+   */
+  eventNames: Map<string, string[]>;
 };
+
+/** `DaRegistry` → `daRegistry`: how the runtime names event/call sections. */
+const sectionOf = (palletName: string): string => palletName.charAt(0).toLowerCase() + palletName.slice(1);
+
+/** Index every pallet's event variants → field names, once per runtime. */
+export function buildEventNameIndex(registry: TypeRegistry, metadata: InstanceType<typeof Metadata>): Map<string, string[]> {
+  const index = new Map<string, string[]>();
+  try {
+    const latest: any = metadata.asLatest;
+    for (const pallet of latest.pallets as unknown as any[]) {
+      const events: any = pallet.events;
+      if (!events || !events.isSome) continue;
+      const typeId = Number(String(events.unwrap().type));
+      const def = registry.lookup.getTypeDef(typeId);
+      const section = sectionOf(String(pallet.name)).toLowerCase();
+      for (const variant of (def.sub ?? []) as any[]) {
+        index.set(`${section}.${String(variant.name).toLowerCase()}`, (variant.sub ?? []).map((f: any) => String(f.name ?? "")));
+      }
+    }
+  } catch {
+    // a runtime without decodable event names still yields positional `argN` keys
+  }
+  return index;
+}
 
 /** Build a decode bundle from a raw metadata hex snapshot. */
 export type HexString = `0x${string}`;
@@ -48,7 +77,7 @@ export function makeRuntime(
   // registry — without it, expandMetadata/createType cannot resolve types.
   registry.setMetadata(metadata);
   const { query } = expandMetadata(registry, metadata);
-  return { specVersion, transactionVersion, registry, query };
+  return { specVersion, transactionVersion, registry, query, eventNames: buildEventNameIndex(registry, metadata) };
 }
 
 /** Current runtime version at a block hash (state_getRuntimeVersion). */
@@ -65,6 +94,10 @@ export async function runtimeVersionAt(
 }
 
 // ─── Decoding primitives ─────────────────────────────────────────────────────
+
+/** `miner_signature` → `minerSignature`; already-camelCase names pass through. */
+export const camelCase = (name: string): string =>
+  name.includes("_") ? name.replace(/_+([a-zA-Z0-9])/g, (_m, c: string) => c.toUpperCase()) : name;
 
 const hexNum = (h: string | undefined | null): number =>
   h == null ? 0 : Number.parseInt(h, 16);
@@ -147,17 +180,26 @@ export function pubkeyOf(ss58: string | null): string | null {
 
 // ─── Parsed records (schema-shaped) ─────────────────────────────────────────
 
-export type ParsedExtrinsic = {
-  extIndex: number;
+/** A decoded call: top-level extrinsic call, or one nested in a utility batch. */
+export type CallDesc = {
   section: string;
   method: string;
+  /** Named arguments (metadata order). Large integers stay canonical hex strings. */
+  args: Record<string, unknown>;
+  /** Calls inside utility.batch / batchAll / forceBatch, same shape. */
+  nested: CallDesc[];
+};
+
+export type ParsedExtrinsic = CallDesc & {
+  extIndex: number;
   isSigned: boolean;
   signer: string | null;
   signerPubkey: string | null;
   signatureType: string | null;
   tip: string | null;
-  args: unknown;
   success: boolean | null;
+  /** For a failed extrinsic: `section.method` of the runtime error, when metadata names it. */
+  error: string | null;
 };
 
 export type ParsedEvent = {
@@ -165,8 +207,10 @@ export type ParsedEvent = {
   section: string;
   method: string;
   phase: string | null;
+  /** Extrinsic this event belongs to (apply phase); null for initialization/finalization. */
   extIndex: number | null;
-  data: unknown;
+  /** Event fields keyed by their metadata names (camelCase, e.g. `channelId`). */
+  data: Record<string, unknown>;
 };
 
 export type ParsedBlock = {
@@ -212,6 +256,7 @@ export function decodeBlock(
   // Events: Vec<EventRecord>; the phase names the extrinsic position.
   const events: ParsedEvent[] = [];
   const successByIndex = new Map<number, boolean>();
+  const errorByIndex = new Map<number, string>();
   if (eventsHex) {
     const records = registry.createType("Vec<EventRecord>", eventsHex as HexString);
     let idx = 0;
@@ -224,26 +269,61 @@ export function decodeBlock(
         phaseName = "apply";
         extIndex = Number(p.asApplyExtrinsic?.toString?.() ?? p.asApplyExtrinsic);
       } else if (p?.isFinalization) {
-        phaseName = "finalize";
-        extIndex = Number(p.asFinalization?.toString?.() ?? p.asFinalization);
+        phaseName = "finalize"; // no owning extrinsic
       }
       const ev = record?.event;
       const section = String(ev?.section ?? "unknown");
       const method = String(ev?.method ?? "unknown");
-      if (section.toLowerCase() === "system") {
-        if (method === "ExtrinsicSuccess" && extIndex !== null) successByIndex.set(extIndex, true);
-        if (method === "ExtrinsicFailed" && extIndex !== null) successByIndex.set(extIndex, false);
+      if (section.toLowerCase() === "system" && extIndex !== null) {
+        if (method === "ExtrinsicSuccess") successByIndex.set(extIndex, true);
+        if (method === "ExtrinsicFailed") {
+          successByIndex.set(extIndex, false);
+          // A module error names its pallet and error through the metadata.
+          const raw: any = (ev?.data?.[0] as any)?.toJSON?.();
+          const mod = raw?.module;
+          if (mod && /^0x[0-9a-fA-F]{8}$/.test(String(mod.error))) {
+            try {
+              const bytes = hexToU8a(`${mod.error}` as `0x${string}`);
+              const meta = registry.findMetaError(new Uint8Array([Number(mod.index), ...bytes]));
+              errorByIndex.set(extIndex, `${String(meta.section)}.${String(meta.method)}`);
+            } catch {
+              errorByIndex.set(extIndex, `module ${mod.index} error ${mod.error}`);
+            }
+          } else if (raw && typeof raw === "object") {
+            errorByIndex.set(extIndex, Object.keys(raw)[0] ?? "unknown");
+          }
+        }
       }
-      events.push({
-        eventIndex: idx++,
-        section,
-        method,
-        phase: phaseName,
-        extIndex,
-        data: codecToArgs(ev?.data),
+      // Field names come from the runtime's event type definitions; values are positional.
+      const values: any[] = Array.from((ev?.data ?? []) as Iterable<unknown>);
+      const names = runtime.eventNames.get(`${section.toLowerCase()}.${method.toLowerCase()}`) ?? [];
+      const data: Record<string, unknown> = {};
+      values.forEach((value, i) => {
+        const name = names[i];
+        data[name ? camelCase(name) : `arg${i}`] = codecToArgs(value);
       });
+      events.push({ eventIndex: idx++, section, method, phase: phaseName, extIndex, data });
     }
   }
+
+  /** Named args + nested utility.batch calls, straight from the call codecs. */
+  const describeCall = (call: any): CallDesc => {
+    const entries: [string, unknown][] = Array.from((call?.argsEntries ?? []) as Iterable<[string, unknown]>);
+    const args: Record<string, unknown> = {};
+    const nested: CallDesc[] = [];
+    for (const [rawName, codec] of entries) {
+      const name = camelCase(rawName);
+      args[name] = codecToArgs(codec);
+      if (
+        String(call?.section) === "utility" &&
+        ["batch", "batchAll", "forceBatch"].includes(String(call?.method)) &&
+        name === "calls"
+      ) {
+        for (const inner of Array.from((codec ?? []) as Iterable<any>)) nested.push(describeCall(inner));
+      }
+    }
+    return { section: String(call?.section ?? "unknown"), method: String(call?.method ?? "unknown"), args, nested };
+  };
 
   // Extrinsics: decode each raw hex against the live metadata.
   const extrinsics: ParsedExtrinsic[] = rawExts.map((hex, i) => {
@@ -256,24 +336,17 @@ export function decodeBlock(
       const big = typeof ext.tip?.toBigInt === "function" ? ext.tip.toBigInt() : BigInt(String(ext.tip));
       tip = big.toString();
     }
-    // Named args: GenericCall.args is positional; argsEntries carries the names.
-    const args =
-      call && Array.isArray(call.argsEntries)
-        ? Object.fromEntries(
-            (call.argsEntries as [string, { toJSON?: () => unknown }][]).map(([name, codec]) => [name, codecToArgs(codec)]),
-          )
-        : codecToArgs(call);
+    const desc = describeCall(call);
     return {
+      ...desc,
       extIndex: i,
-      section: String(call?.section ?? "unknown"),
-      method: String(call?.method ?? "unknown"),
       isSigned,
       signer,
       signerPubkey: isSigned ? pubkeyOf(signer) : null,
       signatureType: isSigned ? String((ext.signature as any)?.type ?? "unknown") : null,
       tip,
-      args,
       success: successByIndex.get(i) ?? null,
+      error: errorByIndex.get(i) ?? null,
     };
   });
 
