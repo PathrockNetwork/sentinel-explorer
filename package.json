@@ -15,7 +15,7 @@
     "db:migrate": "pnpm --filter @sentinel-explorer/core db:migrate",
     "test": "vitest run",
     "test:watch": "vitest",
-    "audit": "pnpm --filter @sentinel-explorer/core exec tsx src/audit.ts"
+    "discover": "pnpm --filter @sentinel-explorer/core exec tsx src/audit.ts"
   },
   "devDependencies": {
     "vitest": "^4.1.10"
