@@ -285,6 +285,7 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
         miner_signature: o.signature_valid === null ? "not verified" : o.signature_valid ? "verified locally against the pallet preimage" : "invalid",
         acceptance: o.acceptance_valid === null ? "not observed on chain" : o.acceptance_valid ? "buyer acceptance signature verified" : "buyer acceptance signature invalid",
       },
+      first_source: o.first_source ?? o.source,
       listed_facts: o.reported_facts ?? null,
       note: "listed_facts are what the offer listing asserts about the miner; this explorer does not verify them. The nonce is single-use: a consumed offer opened the channel listed in uses.",
     };
