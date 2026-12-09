@@ -76,6 +76,13 @@ export const blocks = pgTable(
     specVersion: integer("spec_version").notNull(),
     extrinsicCount: integer("extrinsic_count").notNull(),
     eventCount: integer("event_count").notNull(),
+    /** Network fees and tips paid in this block (TransactionFeePaid), as exact integers. */
+    feesPlanck: numeric("fees_planck").notNull().default("0"),
+    tipsPlanck: numeric("tips_planck").notNull().default("0"),
+    /** balances.Transfer events in this block. */
+    transfers: integer("transfers").notNull().default(0),
+    /** Distinct signing accounts in this block. */
+    signers: integer("signers").notNull().default(0),
     ingestedAt: tz("ingested_at").notNull().defaultNow(),
   },
   (t) => ({
@@ -165,7 +172,7 @@ export const chainHourly = pgTable(
     transfers: integer("transfers").notNull(),
     feesPlanck: numeric("fees_planck").notNull(),
     tipsPlanck: numeric("tips_planck").notNull(),
-    /** Distinct signing accounts within the hour (not additive across hours). */
+    /** Sum of per-block distinct signers: an upper bound on distinct accounts, not an exact count per hour. */
     signers: integer("signers").notNull(),
   },
   (t) => ({ pk: primaryKey({ columns: [t.hour] }) }),
@@ -198,7 +205,16 @@ export const ingestionGaps = pgTable(
   (t) => ({ pk: primaryKey({ columns: [t.fromHeight, t.toHeight] }) }),
 );
 
-/** Collector cursors and last-run bookkeeping (chain_hourly, each off-chain source). */
+/** Hours whose aggregates need recomputing. Every persisted block marks its
+ *  hour; the rollup recomputes each from the kept tables and clears it. This
+ *  makes rollups exact regardless of the order blocks arrived in (follow,
+ *  backfill, re-run) and independent of the rolling raw window. */
+export const dirtyHours = pgTable("dirty_hours", {
+  hour: tz("hour").primaryKey(),
+  markedAt: tz("marked_at").notNull().defaultNow(),
+});
+
+/** Collector cursors and last-run bookkeeping (each off-chain source). */
 export const collectorCheckpoints = pgTable("collector_checkpoints", {
   name: text("name").primaryKey(),
   lastValue: text("last_value"),
@@ -433,8 +449,7 @@ export const offerUses = pgTable(
 
 /**
  * Miners (compute providers). Fields come from chain storage snapshots and
- * from reconciled counts over this explorer's own tables; nothing here is a
- * rank. Declared or attested hardware and benchmark caps are claims and
+ * events; activity counts live in provider_hourly. Nothing here is a rank. Declared or attested hardware and benchmark caps are claims and
  * calibrated ceilings — never live GPU utilization.
  */
 export const providers = pgTable(
@@ -466,28 +481,62 @@ export const providers = pgTable(
     endpoint: text("endpoint"),
     endpointAd: jsonb("endpoint_ad"),
     endpointVerifiedAt: tz("endpoint_verified_at"),
-    // — reconciled from indexed records (see reconcileProviders) —
-    channelsOpened: integer("channels_opened").notNull().default(0),
-    channelsSettled: integer("channels_settled").notNull().default(0),
-    channelsRefunded: integer("channels_refunded").notNull().default(0),
-    settlementCount: integer("settlement_count").notNull().default(0),
-    paidPlanck: numeric("paid_planck").notNull().default("0"),
-    refundedPlanck: numeric("refunded_planck").notNull().default("0"),
-    slashedPlanck: numeric("slashed_planck").notNull().default("0"),
-    rewardsPlanck: numeric("rewards_planck").notNull().default("0"),
-    disputesOpened: integer("disputes_opened").notNull().default(0),
-    fraudUpheld: integer("fraud_upheld").notNull().default(0),
-    failedAcks: integer("failed_acks").notNull().default(0),
-    offerOpensFailed: integer("offer_opens_failed").notNull().default(0),
-    ghostCompleted: integer("ghost_completed").notNull().default(0),
-    ghostExpired: integer("ghost_expired").notNull().default(0),
-    ghostIncorrect: integer("ghost_incorrect").notNull().default(0),
-    offersSeen: integer("offers_seen").notNull().default(0),
-    offersLive: integer("offers_live").notNull().default(0),
-    reconciledAt: tz("reconciled_at"),
     updatedAt: tz("updated_at").notNull().defaultNow(),
   },
-  (t) => ({ byPaid: index("providers_paid_idx").on(t.paidPlanck), bySeen: index("providers_seen_idx").on(t.lastSeenHeight) }),
+  (t) => ({ bySeen: index("providers_seen_idx").on(t.lastSeenHeight) }),
+);
+
+/** Per-provider activity for one hour, recomputed whole from the kept tables
+ *  whenever the hour changes. List and profile views sum hours, so a window is
+ *  exact however the blocks behind it arrived. */
+export const providerHourly = pgTable(
+  "provider_hourly",
+  {
+    provider: text("provider").notNull(),
+    hour: tz("hour").notNull(),
+    /** Distinct paying keys that opened a channel with this provider in the hour (not additive). */
+    payers: integer("payers").notNull(),
+    models: integer("models").notNull(),
+    channelsOpened: integer("channels_opened").notNull(),
+    channelsSettled: integer("channels_settled").notNull(),
+    channelsRefunded: integer("channels_refunded").notNull(),
+    channelsVoided: integer("channels_voided").notNull(),
+    paymentPlanck: numeric("payment_planck").notNull(),
+    refundPlanck: numeric("refund_planck").notNull(),
+    slashPlanck: numeric("slash_planck").notNull(),
+    workGn: numeric("work_gn").notNull(),
+    evidenceRegistered: integer("evidence_registered").notNull(),
+    disputesOpened: integer("disputes_opened").notNull(),
+    fraudUpheld: integer("fraud_upheld").notNull(),
+    failedAcks: integer("failed_acks").notNull(),
+    offerOpensFailed: integer("offer_opens_failed").notNull(),
+    offersAccepted: integer("offers_accepted").notNull(),
+    ghostCompleted: integer("ghost_completed").notNull(),
+    ghostExpired: integer("ghost_expired").notNull(),
+    ghostIncorrect: integer("ghost_incorrect").notNull(),
+    rewardsPlanck: numeric("rewards_planck").notNull(),
+    slashedPlanck: numeric("slashed_planck").notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.provider, t.hour] }) }),
+);
+
+/** Per-model demand for one hour, from the channels that name the model. */
+export const modelHourly = pgTable(
+  "model_hourly",
+  {
+    modelHash: text("model_hash").notNull(),
+    hour: tz("hour").notNull(),
+    payers: integer("payers").notNull(),
+    miners: integer("miners").notNull(),
+    channelsOpened: integer("channels_opened").notNull(),
+    channelsSettled: integer("channels_settled").notNull(),
+    channelsRefunded: integer("channels_refunded").notNull(),
+    paymentPlanck: numeric("payment_planck").notNull(),
+    refundPlanck: numeric("refund_planck").notNull(),
+    escrowLockedPlanck: numeric("escrow_locked_planck").notNull(),
+    workGn: numeric("work_gn").notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.modelHash, t.hour] }) }),
 );
 
 /** A miner's registration for one model in the model registry (declared GPU / VRAM). */

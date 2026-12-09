@@ -262,6 +262,22 @@ export function mergeChannel(stored: ChannelState | null, incoming: ChannelState
   return out;
 }
 
+/** Chain-level facts of one block, kept on the block row so history survives the raw window. */
+export function blockSummary(block: ParsedBlock): { feesPlanck: string; tipsPlanck: string; transfers: number; signers: number } {
+  let fees = 0n;
+  let tips = 0n;
+  let transfers = 0;
+  const signers = new Set<string>();
+  for (const ev of block.events) {
+    if (ev.section === "transactionPayment" && ev.method === "TransactionFeePaid") {
+      fees += BigInt(planck((ev.data as D).actualFee) ?? "0");
+      tips += BigInt(planck((ev.data as D).tip) ?? "0");
+    } else if (ev.section === "balances" && ev.method === "Transfer") transfers++;
+  }
+  for (const e of block.extrinsics) if (e.isSigned && e.signer) signers.add(e.signer);
+  return { feesPlanck: fees.toString(), tipsPlanck: tips.toString(), transfers, signers: signers.size };
+}
+
 // ─── row shapes (what the indexer persists) ─────────────────────────────────
 
 export type ComputeEventRow = {

@@ -16,6 +16,7 @@ import { Metadata, expandMetadata } from "@polkadot/types/metadata";
 import { decodeAddress, encodeAddress } from "@polkadot/util-crypto";
 import { hexToU8a, u8aToHex } from "@polkadot/util";
 import type { JsonRpc } from "./rpc";
+import { StorageReader } from "./storage";
 
 export const DEFAULT_SS58_PREFIX = 42;
 
@@ -443,6 +444,13 @@ export class SubstrateChain {
     this.runtime = makeRuntime(hex, info.specVersion, info.transactionVersion);
     this.eventsKey = undefined; // re-derive for the new runtime
     return this.runtime;
+  }
+
+  /** Typed storage reader for the current runtime (fetches metadata once). */
+  async storage(): Promise<StorageReader> {
+    const bundle = this.runtime ?? (await this.currentRuntime());
+    if (!bundle) throw new Error("runtime metadata is not available yet");
+    return new StorageReader(bundle, this.rpc);
   }
 
   /** System.Events key for the active runtime (null if the pallet is absent). */

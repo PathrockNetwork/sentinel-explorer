@@ -1,5 +1,5 @@
 {
-  "id": "e769c060-d80b-4da6-92d7-3c30c92fdca3",
+  "id": "523d5c57-c1a2-4165-b597-f74c618ce918",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -306,6 +306,34 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "fees_planck": {
+          "name": "fees_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "tips_planck": {
+          "name": "tips_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'0'"
+        },
+        "transfers": {
+          "name": "transfers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "signers": {
+          "name": "signers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "ingested_at": {
           "name": "ingested_at",
@@ -1532,6 +1560,32 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.dirty_hours": {
+      "name": "dirty_hours",
+      "schema": "",
+      "columns": {
+        "hour": {
+          "name": "hour",
+          "type": "timestamp with time zone",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "marked_at": {
+          "name": "marked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.disputes": {
       "name": "disputes",
       "schema": "",
@@ -2362,6 +2416,93 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.model_hourly": {
+      "name": "model_hourly",
+      "schema": "",
+      "columns": {
+        "model_hash": {
+          "name": "model_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hour": {
+          "name": "hour",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payers": {
+          "name": "payers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "miners": {
+          "name": "miners",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_opened": {
+          "name": "channels_opened",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_settled": {
+          "name": "channels_settled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_refunded": {
+          "name": "channels_refunded",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_planck": {
+          "name": "payment_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refund_planck": {
+          "name": "refund_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "escrow_locked_planck": {
+          "name": "escrow_locked_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "work_gn": {
+          "name": "work_gn",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "model_hourly_model_hash_hour_pk": {
+          "name": "model_hourly_model_hash_hour_pk",
+          "columns": [
+            "model_hash",
+            "hour"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.models": {
       "name": "models",
       "schema": "",
@@ -2836,6 +2977,165 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.provider_hourly": {
+      "name": "provider_hourly",
+      "schema": "",
+      "columns": {
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hour": {
+          "name": "hour",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payers": {
+          "name": "payers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "models": {
+          "name": "models",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_opened": {
+          "name": "channels_opened",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_settled": {
+          "name": "channels_settled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_refunded": {
+          "name": "channels_refunded",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channels_voided": {
+          "name": "channels_voided",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payment_planck": {
+          "name": "payment_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refund_planck": {
+          "name": "refund_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slash_planck": {
+          "name": "slash_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "work_gn": {
+          "name": "work_gn",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_registered": {
+          "name": "evidence_registered",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "disputes_opened": {
+          "name": "disputes_opened",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fraud_upheld": {
+          "name": "fraud_upheld",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "failed_acks": {
+          "name": "failed_acks",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offer_opens_failed": {
+          "name": "offer_opens_failed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offers_accepted": {
+          "name": "offers_accepted",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ghost_completed": {
+          "name": "ghost_completed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ghost_expired": {
+          "name": "ghost_expired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ghost_incorrect": {
+          "name": "ghost_incorrect",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rewards_planck": {
+          "name": "rewards_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slashed_planck": {
+          "name": "slashed_planck",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "provider_hourly_provider_hour_pk": {
+          "name": "provider_hourly_provider_hour_pk",
+          "columns": [
+            "provider",
+            "hour"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.provider_models": {
       "name": "provider_models",
       "schema": "",
@@ -3064,131 +3364,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "channels_opened": {
-          "name": "channels_opened",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "channels_settled": {
-          "name": "channels_settled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "channels_refunded": {
-          "name": "channels_refunded",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "settlement_count": {
-          "name": "settlement_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "paid_planck": {
-          "name": "paid_planck",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "refunded_planck": {
-          "name": "refunded_planck",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "slashed_planck": {
-          "name": "slashed_planck",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "rewards_planck": {
-          "name": "rewards_planck",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "disputes_opened": {
-          "name": "disputes_opened",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "fraud_upheld": {
-          "name": "fraud_upheld",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "failed_acks": {
-          "name": "failed_acks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "offer_opens_failed": {
-          "name": "offer_opens_failed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ghost_completed": {
-          "name": "ghost_completed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ghost_expired": {
-          "name": "ghost_expired",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "ghost_incorrect": {
-          "name": "ghost_incorrect",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "offers_seen": {
-          "name": "offers_seen",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "offers_live": {
-          "name": "offers_live",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "reconciled_at": {
-          "name": "reconciled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -3198,21 +3373,6 @@
         }
       },
       "indexes": {
-        "providers_paid_idx": {
-          "name": "providers_paid_idx",
-          "columns": [
-            {
-              "expression": "paid_planck",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "providers_seen_idx": {
           "name": "providers_seen_idx",
           "columns": [

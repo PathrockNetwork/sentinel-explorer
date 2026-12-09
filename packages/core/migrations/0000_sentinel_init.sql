@@ -43,6 +43,10 @@ CREATE TABLE "blocks" (
 	"spec_version" integer NOT NULL,
 	"extrinsic_count" integer NOT NULL,
 	"event_count" integer NOT NULL,
+	"fees_planck" numeric DEFAULT '0' NOT NULL,
+	"tips_planck" numeric DEFAULT '0' NOT NULL,
+	"transfers" integer DEFAULT 0 NOT NULL,
+	"signers" integer DEFAULT 0 NOT NULL,
 	"ingested_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -191,6 +195,11 @@ CREATE TABLE "compute_offers" (
 	"reported_facts" jsonb
 );
 --> statement-breakpoint
+CREATE TABLE "dirty_hours" (
+	"hour" timestamp with time zone PRIMARY KEY NOT NULL,
+	"marked_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "disputes" (
 	"channel_id" text NOT NULL,
 	"opened_height" bigint NOT NULL,
@@ -297,6 +306,21 @@ CREATE TABLE "metric_definitions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "model_hourly" (
+	"model_hash" text NOT NULL,
+	"hour" timestamp with time zone NOT NULL,
+	"payers" integer NOT NULL,
+	"miners" integer NOT NULL,
+	"channels_opened" integer NOT NULL,
+	"channels_settled" integer NOT NULL,
+	"channels_refunded" integer NOT NULL,
+	"payment_planck" numeric NOT NULL,
+	"refund_planck" numeric NOT NULL,
+	"escrow_locked_planck" numeric NOT NULL,
+	"work_gn" numeric NOT NULL,
+	CONSTRAINT "model_hourly_model_hash_hour_pk" PRIMARY KEY("model_hash","hour")
+);
+--> statement-breakpoint
 CREATE TABLE "models" (
 	"model_hash" text PRIMARY KEY NOT NULL,
 	"registry_name" text,
@@ -365,6 +389,33 @@ CREATE TABLE "offer_uses" (
 	"error" text
 );
 --> statement-breakpoint
+CREATE TABLE "provider_hourly" (
+	"provider" text NOT NULL,
+	"hour" timestamp with time zone NOT NULL,
+	"payers" integer NOT NULL,
+	"models" integer NOT NULL,
+	"channels_opened" integer NOT NULL,
+	"channels_settled" integer NOT NULL,
+	"channels_refunded" integer NOT NULL,
+	"channels_voided" integer NOT NULL,
+	"payment_planck" numeric NOT NULL,
+	"refund_planck" numeric NOT NULL,
+	"slash_planck" numeric NOT NULL,
+	"work_gn" numeric NOT NULL,
+	"evidence_registered" integer NOT NULL,
+	"disputes_opened" integer NOT NULL,
+	"fraud_upheld" integer NOT NULL,
+	"failed_acks" integer NOT NULL,
+	"offer_opens_failed" integer NOT NULL,
+	"offers_accepted" integer NOT NULL,
+	"ghost_completed" integer NOT NULL,
+	"ghost_expired" integer NOT NULL,
+	"ghost_incorrect" integer NOT NULL,
+	"rewards_planck" numeric NOT NULL,
+	"slashed_planck" numeric NOT NULL,
+	CONSTRAINT "provider_hourly_provider_hour_pk" PRIMARY KEY("provider","hour")
+);
+--> statement-breakpoint
 CREATE TABLE "provider_models" (
 	"provider" text NOT NULL,
 	"model_hash" text NOT NULL,
@@ -401,24 +452,6 @@ CREATE TABLE "providers" (
 	"endpoint" text,
 	"endpoint_ad" jsonb,
 	"endpoint_verified_at" timestamp with time zone,
-	"channels_opened" integer DEFAULT 0 NOT NULL,
-	"channels_settled" integer DEFAULT 0 NOT NULL,
-	"channels_refunded" integer DEFAULT 0 NOT NULL,
-	"settlement_count" integer DEFAULT 0 NOT NULL,
-	"paid_planck" numeric DEFAULT '0' NOT NULL,
-	"refunded_planck" numeric DEFAULT '0' NOT NULL,
-	"slashed_planck" numeric DEFAULT '0' NOT NULL,
-	"rewards_planck" numeric DEFAULT '0' NOT NULL,
-	"disputes_opened" integer DEFAULT 0 NOT NULL,
-	"fraud_upheld" integer DEFAULT 0 NOT NULL,
-	"failed_acks" integer DEFAULT 0 NOT NULL,
-	"offer_opens_failed" integer DEFAULT 0 NOT NULL,
-	"ghost_completed" integer DEFAULT 0 NOT NULL,
-	"ghost_expired" integer DEFAULT 0 NOT NULL,
-	"ghost_incorrect" integer DEFAULT 0 NOT NULL,
-	"offers_seen" integer DEFAULT 0 NOT NULL,
-	"offers_live" integer DEFAULT 0 NOT NULL,
-	"reconciled_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -593,7 +626,6 @@ CREATE INDEX "offer_observations_offer_idx" ON "offer_observations" USING btree 
 CREATE UNIQUE INDEX "offer_uses_row_key" ON "offer_uses" USING btree ("offer_key","height","ext_index");--> statement-breakpoint
 CREATE INDEX "offer_uses_channel_idx" ON "offer_uses" USING btree ("channel_id");--> statement-breakpoint
 CREATE INDEX "provider_models_model_idx" ON "provider_models" USING btree ("model_hash");--> statement-breakpoint
-CREATE INDEX "providers_paid_idx" ON "providers" USING btree ("paid_planck");--> statement-breakpoint
 CREATE INDEX "providers_seen_idx" ON "providers" USING btree ("last_seen_height");--> statement-breakpoint
 CREATE INDEX "public_evidence_kind_idx" ON "public_evidence" USING btree ("kind","block_height");--> statement-breakpoint
 CREATE UNIQUE INDEX "reward_records_row_key" ON "reward_records" USING btree ("height","event_index","kind","recipient");--> statement-breakpoint
