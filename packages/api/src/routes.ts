@@ -1,334 +1,345 @@
 /**
- * Core chain routes over the indexed window in Postgres. Data is decoded and
- * persisted by the indexer; these handlers only read — no RPC fallbacks, so
- * nothing here can present non-finalized or unindexed data as history. What
- * is not indexed returns an explicit 404 rather than a guess.
+ * Chain routes over the indexed data: overview, series, blocks, extrinsics,
+ * events, transfers, accounts and search.
+ *
+ * Summaries (blocks, hourly rollups, compute-native records) are kept forever;
+ * raw extrinsics, events and transfers are a rolling window, and a response
+ * says so where it matters instead of substituting another source.
  */
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
-import { JsonRpc } from "@sentinel-explorer/core";
+import type { JsonRpc, StorageReader, SubstrateChain } from "@sentinel-explorer/core";
+import { HASH, SS58, amount, bad, cursor, definitions, filters, flag, heightRange, hoursOf, integer, limitOf, memo, missing, num, query, rawWindowStart } from "./common";
 
-export type Deps = { pool: pg.Pool; rpc: JsonRpc };
+export type Deps = {
+  pool: pg.Pool;
+  rpc: JsonRpc;
+  chain: SubstrateChain;
+  /** Typed storage reader for the current runtime (built on first use). */
+  reader: () => Promise<StorageReader>;
+};
 
-const PAGE_MAX = 100;
-const PAGE_DEFAULT = 25;
-/** Address history counts stop here; a busy miner would make exact counts slow. */
-const COUNT_CAP = 10_000;
+type Row = Record<string, any>;
 
-/** Tiny TTL memo so a burst of dashboard polls costs one query, not N. */
-function memo<T>(ttlMs: number, fn: () => Promise<T>): () => Promise<T> {
-  let at = 0;
-  let pending: Promise<T> | null = null;
-  return () => {
-    if (pending && Date.now() - at < ttlMs) return pending;
-    at = Date.now();
-    pending = fn().catch((e) => {
-      at = 0; // never cache a failure
-      throw e;
-    });
-    return pending;
-  };
-}
+const BLOCK_COLS = `height, hash, parent_hash, state_root, extrinsics_root, timestamp_ms, time, spec_version,
+  extrinsic_count, event_count, fees_planck, tips_planck, transfers, signers, ingested_at`;
+const EXT_COLS = `height, ext_index, block_hash, section, method, is_signed, signer, tip, args, nested, success, error`;
+const EVENT_COLS = `height, event_index, block_hash, section, method, phase, ext_index, data`;
 
-const limitOf = (q: any): number => Math.min(PAGE_MAX, Math.max(1, Number(q?.limit) || PAGE_DEFAULT));
-const bad = (reply: FastifyReply, msg: string) => reply.code(400).send({ error: msg });
-
-const BLOCK_COLS = `height, hash, parent_hash, state_root, extrinsics_root, timestamp_ms,
-  time, spec_version, extrinsic_count, event_count, ingested_at`;
-const EXT_COLS = `height, ext_index, block_hash, time, section, method, is_signed, signer,
-  signer_pubkey, signature_type, tip, args, success`;
-const EVENT_COLS = `height, event_index, block_hash, time, section, method, phase, ext_index, data`;
-
-/** pg returns bigint/numeric as strings; heights and counts fit JS numbers. */
-const fixBlock = (r: any) => ({
-  ...r,
-  height: Number(r.height),
-  timestamp_ms: r.timestamp_ms == null ? null : Number(r.timestamp_ms),
-  spec_version: Number(r.spec_version),
+const blockJson = (r: Row) => ({
+  height: Number(r.height), hash: r.hash, parent_hash: r.parent_hash, state_root: r.state_root, extrinsics_root: r.extrinsics_root,
+  timestamp_ms: num(r.timestamp_ms), time: r.time, spec_version: r.spec_version, extrinsic_count: r.extrinsic_count, event_count: r.event_count,
+  fees_planck: amount(r.fees_planck), tips_planck: amount(r.tips_planck), transfers: r.transfers, signers: r.signers, ingested_at: r.ingested_at,
 });
-const fixExt = (r: any) => ({
-  ...r,
-  height: Number(r.height),
-  ext_index: Number(r.ext_index),
-});
-const fixEvent = (r: any) => ({
-  ...r,
-  height: Number(r.height),
-  event_index: Number(r.event_index),
-  ext_index: r.ext_index == null ? null : Number(r.ext_index),
-});
+const extJson = (r: Row) => ({ ...r, height: Number(r.height), tip: amount(r.tip) });
+const eventJson = (r: Row) => ({ ...r, height: Number(r.height), ext_index: num(r.ext_index) });
 
-const HASH_RE = /^0x[0-9a-fA-F]{64}$/;
-const SS58_RE = /^5[1-9A-HJ-NP-Za-km-z]{47}$/;
+export function registerRoutes(app: FastifyInstance, deps: Deps): void {
+  const { pool, rpc } = deps;
+  const q = <T extends pg.QueryResultRow = Row>(text: string, params: unknown[] = []) => pool.query<T>(text, params);
 
-export function registerRoutes(app: FastifyInstance, { pool }: Deps): void {
-  const q = <T extends pg.QueryResultRow = any>(text: string, params: unknown[] = []) =>
-    pool.query<T>(text, params);
-
-  /**
-   * Network overview: finalized head, indexer freshness, coverage and honest
-   * gaps. Every metric is windowed and comes from the index — nothing here
-   * claims live network state beyond what was observed.
-   */
-  const stats = memo(2_000, async () => {
-    const [state, window, day, cadence, gaps, signers24h, recent] = await Promise.all([
-      q(`select head_height, chain_finalized, backfill_target, active_rpc, updated_at, genesis_hash
-         from sync_state where id = 1`),
-      q(`select min(height) as earliest, max(height) as latest, count(*)::int as blocks,
-                max(time) as latest_time, min(time) as earliest_time from blocks`),
-      q(`select count(*)::int as blocks, coalesce(sum(extrinsic_count), 0)::bigint as exts,
-                coalesce(sum(event_count), 0)::bigint as events
-         from blocks where time > now() - interval '24 hours'`),
-      q(`select to_timestamp(floor(extract(epoch from time) / 60) * 60) as t,
-                count(*)::int as blocks, sum(extrinsic_count)::int as exts
+  const state = memo(2_000, async () => {
+    const [sync, window, raw, day, recent, gaps, cadence, range] = await Promise.all([
+      q(`select genesis_hash, head_height, chain_finalized, backfill_target, active_rpc, updated_at from sync_state where id = 1`),
+      q(`select min(height) as earliest, max(height) as latest, count(*)::int as blocks, min(time) as earliest_time, max(time) as latest_time from blocks`),
+      rawWindowStart(pool),
+      q(`select coalesce(sum(blocks), 0)::int as blocks, coalesce(sum(extrinsics), 0)::float8 as extrinsics, coalesce(sum(events), 0)::float8 as events,
+                coalesce(sum(transfers), 0)::float8 as transfers, coalesce(sum(fees_planck), 0)::numeric as fees, coalesce(sum(tips_planck), 0)::numeric as tips
+         from chain_hourly where hour >= date_trunc('hour', now()) - interval '23 hours'`),
+      q(`select to_timestamp(floor(extract(epoch from time) / 60) * 60) as t, count(*)::int as blocks, sum(extrinsic_count)::int as extrinsics
          from blocks where time > now() - interval '30 minutes' group by 1 order by 1`),
-      q(`select from_height, to_height, reason, created_at from ingestion_gaps
-         where resolved_at is null order by from_height limit 20`),
-      q(`select count(distinct signer)::int as n from extrinsics
-         where is_signed and signer is not null and time > now() - interval '24 hours'`),
-      q(`select extract(epoch from max(time) - min(time)) as span, count(*)::int as n
-         from (select time from blocks order by height desc limit 500) r`),
+      q(`select from_height, to_height, reason, created_at from ingestion_gaps where resolved_at is null order by from_height limit 20`),
+      q(`select extract(epoch from max(time) - min(time)) as span, count(*)::int as n from (select time from blocks order by height desc limit 500) r`),
+      heightRange(pool, 24),
     ]);
-    const s = state.rows[0] ?? {};
+    // Distinct accounts that signed in the last 24 hours of blocks: paying keys, never "agents".
+    const signers = range
+      ? (await q(`select count(distinct signer)::float8 as n from extrinsics where height > $1 and height <= $2 and is_signed and signer is not null`, [range.lo, range.hi])).rows[0]?.n
+      : 0;
+    const s = sync.rows[0] ?? {};
     const w = window.rows[0] ?? {};
-    const n = recent.rows[0]?.n ?? 0;
-    const span = Number(recent.rows[0]?.span) || 0;
+    const c = cadence.rows[0] ?? {};
+    const blocksSampled = Number(c.n ?? 0);
+    const span = Number(c.span ?? 0);
     return {
       genesis: s.genesis_hash ?? null,
-      indexed_head: s.head_height == null ? null : Number(s.head_height),
-      chain_finalized: s.chain_finalized == null ? null : Number(s.chain_finalized),
-      lag_blocks:
-        s.head_height != null && s.chain_finalized != null
-          ? Number(s.chain_finalized) - Number(s.head_height)
-          : null,
+      indexed_head: num(s.head_height),
+      chain_finalized: num(s.chain_finalized),
+      lag_blocks: s.head_height !== null && s.chain_finalized !== null ? Number(s.chain_finalized) - Number(s.head_height) : null,
       indexer_updated_at: s.updated_at ?? null,
       active_rpc: s.active_rpc ?? null,
-      earliest_indexed: w.earliest == null ? null : Number(w.earliest),
+      earliest_indexed: num(w.earliest),
       earliest_indexed_time: w.earliest_time ?? null,
       latest_block_time: w.latest_time ?? null,
-      blocks_indexed: w.blocks ?? 0,
-      backfill_target: s.backfill_target == null ? null : Number(s.backfill_target),
-      avg_block_time_ms: n > 1 && span ? Math.round((span * 1000) / (n - 1)) : null,
-      blocks_24h: day.rows[0]?.blocks ?? 0,
-      exts_24h: Number(day.rows[0]?.exts ?? 0),
+      blocks_indexed: Number(w.blocks ?? 0),
+      backfill_target: num(s.backfill_target),
+      raw_window_from: raw,
+      avg_block_time_ms: blocksSampled > 1 && span ? Math.round((span * 1000) / (blocksSampled - 1)) : null,
+      blocks_24h: Number(day.rows[0]?.blocks ?? 0),
+      extrinsics_24h: Number(day.rows[0]?.extrinsics ?? 0),
       events_24h: Number(day.rows[0]?.events ?? 0),
-      signers_24h: signers24h.rows[0]?.n ?? 0,
-      gaps: gaps.rows.map((g) => ({
-        from_height: Number(g.from_height),
-        to_height: Number(g.to_height),
-        reason: g.reason,
-        created_at: g.created_at,
-      })),
-      recent_minutes: cadence.rows,
+      transfers_24h: Number(day.rows[0]?.transfers ?? 0),
+      fees_24h_planck: amount(day.rows[0]?.fees ?? "0"),
+      tips_24h_planck: amount(day.rows[0]?.tips ?? "0"),
+      paying_keys_24h: Number(signers ?? 0),
+      gaps: gaps.rows.map((g) => ({ from_height: Number(g.from_height), to_height: Number(g.to_height), reason: g.reason, created_at: g.created_at })),
+      recent_minutes: recent.rows,
+      rpc: rpc.status(),
       observed_at: new Date().toISOString(),
-      note: "Metrics describe the indexed finalized window, not live chain state. signers_24h counts distinct paying accounts observed in signed extrinsics — never a claim of unique agents.",
+      definitions: definitions("fees_paid", "paying_keys"),
+      note: "Counts describe the indexed finalized range. paying_keys_24h counts distinct accounts that signed an extrinsic in the last 24 hours of blocks — not agents, users or people.",
     };
   });
 
-  app.get("/health", async () => {
-    await q("select 1");
-    return { ok: true };
-  });
+  app.get("/api/v1/stats", async () => state());
 
-  app.get("/api/v1/stats", async () => stats());
+  /** Hourly activity from the kept rollups, plus per-minute blocks for short windows. */
+  app.get("/api/v1/series", async (req) => {
+    const h = hoursOf(query(req), 24);
+    const { rows } = await q(
+      `select c.hour, c.blocks, c.extrinsics, c.events, c.transfers, c.fees_planck, c.tips_planck, c.signers,
+              coalesce(m.channels_opened, 0) as channels_opened, coalesce(m.channels_settled, 0) as channels_settled,
+              coalesce(m.channels_refunded, 0) as channels_refunded, coalesce(m.payment_planck, 0) as payment_planck,
+              coalesce(m.refund_planck, 0) as refund_planck, coalesce(m.escrow_locked_planck, 0) as escrow_locked_planck,
+              coalesce(m.offers_accepted, 0) as offers_accepted, coalesce(m.offers_failed, 0) as offers_failed,
+              coalesce(m.payers, 0) as payers, coalesce(m.miners, 0) as miners
+       from chain_hourly c left join compute_hourly m using (hour)
+       where c.hour >= date_trunc('hour', now()) - make_interval(hours => $1) order by c.hour`,
+      [h],
+    );
+    const minutes = h <= 1
+      ? (await q(`select to_timestamp(floor(extract(epoch from time) / 60) * 60) as t, count(*)::int as blocks, sum(extrinsic_count)::int as extrinsics
+                  from blocks where time > now() - interval '60 minutes' group by 1 order by 1`)).rows
+      : undefined;
+    return {
+      hours: h,
+      bucket: "hour",
+      points: rows.map((r) => ({
+        ...r, fees_planck: amount(r.fees_planck), tips_planck: amount(r.tips_planck), payment_planck: amount(r.payment_planck),
+        refund_planck: amount(r.refund_planck), escrow_locked_planck: amount(r.escrow_locked_planck),
+      })),
+      ...(minutes ? { minutes } : {}),
+      definitions: definitions("fees_paid", "compute_revenue", "refunded", "escrow_locked", "channels_opened", "paying_keys"),
+      note: "Hourly sums from the kept rollups. payers and miners are distinct accounts within each hour and do not add up across hours.",
+    };
+  });
 
   app.get("/api/v1/blocks", async (req) => {
-    const query = req.query as any;
-    const limit = limitOf(query);
-    const before = query.before ? Number(query.before) : null;
-    const { rows } = await q(
-      `select ${BLOCK_COLS} from blocks ${before ? "where height < $2" : ""} order by height desc limit $1`,
-      before ? [limit, before] : [limit],
-    );
-    return { source: "db", blocks: rows.map(fixBlock) };
+    const { before, limit } = query(req);
+    const n = limitOf({ limit });
+    const { rows } = await q(`select ${BLOCK_COLS} from blocks ${before ? "where height < $2" : ""} order by height desc limit $1`, before ? [n, Number(before)] : [n]);
+    return { blocks: rows.map(blockJson) };
   });
 
-  /** Block detail: header, its extrinsics and its events. */
-  const blockOf = async (id: string): Promise<{ block: any; extrinsics: any[]; events: any[] } | null> => {
-    const isNum = /^\d+$/.test(id);
-    const where = isNum ? "height = $1" : "lower(hash) = lower($1)";
-    const key = isNum ? Number(id) : id.toLowerCase();
-    const { rows } = await q(`select ${BLOCK_COLS} from blocks where ${where}`, [key]);
-    if (!rows[0]) return null;
-    const [exts, events] = await Promise.all([
-      q(`select ${EXT_COLS} from extrinsics where height = $1 order by ext_index`, [Number(rows[0].height)]),
-      q(`select ${EVENT_COLS} from events where height = $1 order by event_index`, [Number(rows[0].height)]),
-    ]);
-    return { block: fixBlock(rows[0]), extrinsics: exts.rows.map(fixExt), events: events.rows.map(fixEvent) };
-  };
+  const EVENT_PAGE = 2000;
 
   app.get("/api/v1/blocks/:id", async (req, reply) => {
     const id = String((req.params as any).id);
-    const isNum = /^\d+$/.test(id);
-    if (!isNum && !HASH_RE.test(id)) return bad(reply, "block id must be a height or 0x hash");
-    const found = await blockOf(id);
-    if (!found) return reply.code(404).send({ error: "block not found in the indexed window" });
-    return { source: "db", ...found };
-  });
-
-  app.get("/api/v1/extrinsics", async (req, reply) => {
-    const query = req.query as any;
-    const limit = limitOf(query);
-    const signer = query.signer ? String(query.signer) : null;
-    const section = query.section ? String(query.section) : null;
-    const method = query.method ? String(query.method) : null;
-    if (signer && !SS58_RE.test(signer)) return bad(reply, "invalid SS58 address");
-    // Cursor "height:extIndex" — the last row of the previous page.
-    const [cb, ci] = query.before ? String(query.before).split(":").map(Number) : [null, null];
-    const cursor =
-      cb !== null && Number.isFinite(cb)
-        ? `(height, ext_index) < (${Math.trunc(cb!)}, ${Math.trunc(ci ?? 0)})`
-        : "true";
-    const conds = [cursor];
-    const params: unknown[] = [limit];
-    if (signer) {
-      conds.push("signer = $2");
-      params.push(signer);
-    }
-    if (section) {
-      conds.push(`section = $${params.length}`);
-      params.push(section);
-    }
-    if (method) {
-      conds.push(`method = $${params.length}`);
-      params.push(method);
-    }
-    const { rows } = await q(
-      `select ${EXT_COLS} from extrinsics where ${conds.join(" and ")} order by height desc, ext_index desc limit $1`,
-      params,
-    );
-    return { source: "db", extrinsics: rows.map(fixExt) };
-  });
-
-  /** Extrinsic detail by composite ref: "<height>:<extIndex>" or "<blockHash>:<extIndex>". */
-  app.get("/api/v1/extrinsics/:ref", async (req, reply) => {
-    const ref = String((req.params as any).ref);
-    const m = ref.match(/^(?:(\d+)|(0x[0-9a-fA-F]{64})):(\d+)$/);
-    if (!m) return bad(reply, "ref must be <height>:<extIndex> or <blockHash>:<extIndex>");
-    const where = m[2] ? "lower(block_hash) = lower($1)" : "height = $1";
-    const key = m[2] ? m[2].toLowerCase() : Number(m[1]);
-    const { rows } = await q(
-      `select ${EXT_COLS} from extrinsics where ${where} and ext_index = $2`,
-      [key, Number(m[3])],
-    );
-    if (!rows[0]) return reply.code(404).send({ error: "extrinsic not found in the indexed window" });
-    const events = await q(
-      `select ${EVENT_COLS} from events where height = $1 and ext_index = $2 order by event_index`,
-      [Number(rows[0].height), Number(rows[0].ext_index)],
-    );
-    return { source: "db", extrinsic: fixExt(rows[0]), events: events.rows.map(fixEvent) };
-  });
-
-  app.get("/api/v1/events", async (req, reply) => {
-    const query = req.query as any;
-    const limit = limitOf(query);
-    const section = query.section ? String(query.section) : null;
-    const method = query.method ? String(query.method) : null;
-    const signer = query.signer ? String(query.signer) : null;
-    if (signer && !SS58_RE.test(signer)) return bad(reply, "invalid SS58 address");
-    const [cb, ci] = query.before ? String(query.before).split(":").map(Number) : [null, null];
-    const cursor =
-      cb !== null && Number.isFinite(cb)
-        ? `(height, event_index) < (${Math.trunc(cb!)}, ${Math.trunc(ci ?? 0)})`
-        : "true";
-    const conds = [cursor];
-    const params: unknown[] = [limit];
-    if (section) {
-      conds.push(`section = $${params.length}`);
-      params.push(section);
-    }
-    if (method) {
-      conds.push(`method = $${params.length}`);
-      params.push(method);
-    }
-    if (signer) {
-      // Events of extrinsics signed by this account.
-      conds.push(
-        `(height, ext_index) in (select height, ext_index from extrinsics where signer = $${params.length})`,
-      );
-      params.push(signer);
-    }
-    const { rows } = await q(
-      `select ${EVENT_COLS} from events where ${conds.join(" and ")} order by height desc, event_index desc limit $1`,
-      params,
-    );
-    return { source: "db", events: rows.map(fixEvent) };
-  });
-
-  /** Account view: identity, activity, observed roles, compute participation. */
-  app.get("/api/v1/accounts/:address", async (req, reply) => {
-    const address = String((req.params as any).address);
-    if (!SS58_RE.test(address)) return bad(reply, "invalid SS58 address");
-    const [acct, counts, channels] = await Promise.all([
-      q(`select * from accounts where address = $1`, [address]),
-      q(
-        `select count(*)::int as sent from (select 1 from extrinsics where signer = $1 limit ${COUNT_CAP}) c`,
-        [address],
-      ),
-      q(
-        `select
-           count(*) filter (where payer = $1)::int as payer_channels,
-           count(*) filter (where provider = $1)::int as provider_channels,
-           coalesce(sum(escrow_planck) filter (where payer = $1), 0)::numeric as escrow_planck
-         from compute_channels where payer = $1 or provider = $1`,
-        [address],
-      ),
-    ]);
-    const a = acct.rows[0];
-    if (!a) return reply.code(404).send({ error: "account not observed in the indexed window" });
-    const recent = await q(
-      `select ${EXT_COLS} from extrinsics where signer = $1 order by height desc, ext_index desc limit 25`,
-      [address],
-    );
+    const isHeight = /^\d+$/.test(id);
+    if (!isHeight && !HASH.test(id)) return bad(reply, "block id must be a height or a 0x hash");
+    const { rows } = await q(`select ${BLOCK_COLS} from blocks where ${isHeight ? "height" : "lower(hash)"} = $1`, [isHeight ? Number(id) : id.toLowerCase()]);
+    if (!rows[0]) return missing(reply, "this block");
+    const height = Number(rows[0].height);
+    const retained = height >= ((await rawWindowStart(pool)) ?? Number.MAX_SAFE_INTEGER);
+    const extRows = retained ? (await q(`select ${EXT_COLS} from extrinsics where height = $1 order by ext_index`, [height])).rows : [];
+    const eventRows = retained
+      ? (await q(`select ${EVENT_COLS} from events where height = $1 order by event_index limit $2`, [height, EVENT_PAGE])).rows
+      : [];
+    const kindRows = retained
+      ? (await q(`select section, method, count(*)::int as n from events where height = $1 group by 1, 2 order by 3 desc`, [height])).rows
+      : [];
     return {
-      source: "db",
-      account: {
-        ...a,
-        first_seen_height: a.first_seen_height == null ? null : Number(a.first_seen_height),
-        last_seen_height: a.last_seen_height == null ? null : Number(a.last_seen_height),
-        ext_count: Number(a.ext_count),
-        nonce: a.nonce == null ? null : Number(a.nonce),
-      },
-      recent_extrinsics: recent.rows.map(fixExt),
-      activity: { sent_capped: counts.rows[0]?.sent ?? 0, count_cap: COUNT_CAP },
-      channels: {
-        payer_channels: Number(channels.rows[0]?.payer_channels ?? 0),
-        provider_channels: Number(channels.rows[0]?.provider_channels ?? 0),
-        escrow_planck: String(channels.rows[0]?.escrow_planck ?? "0"),
-      },
-      note:
-        "Amounts are planck integers. Roles are inferred from observed on-chain activity, not registered identity claims.",
+      block: blockJson(rows[0]),
+      raw_retained: retained,
+      extrinsics: extRows.map(extJson),
+      events: eventRows.map(eventJson),
+      event_kinds: kindRows,
+      ...(retained && Number(rows[0].event_count) > EVENT_PAGE ? { events_truncated: true, event_kinds_note: "events are capped; event_kinds counts the whole block" } : {}),
+      ...(!retained ? { note: "The block summary is kept forever; its raw extrinsics and events were swept with the rolling raw window." } : {}),
     };
   });
 
-  /** Resolve free text to a page: height, 0x hash (block or channel), SS58
-   *  address, or a "section.method" call filter. Never an unindexed guess. */
+  app.get("/api/v1/extrinsics", async (req, reply) => {
+    const { signer, section, method, before, limit } = query(req);
+    if (signer && !SS58.test(signer)) return bad(reply, "signer must be an SS58 address");
+    if (method && !section) return bad(reply, "method requires section");
+    const f = filters(before, "ext_index");
+    if (signer) f.add("signer = ?", signer);
+    if (section) f.add("section = ?", section);
+    if (method) f.add("method = ?", method);
+    const { rows } = await q(
+      `select ${EXT_COLS} from extrinsics where ${f.where()} order by height desc, ext_index desc limit ${f.limitPlaceholder()}`,
+      f.paramsWithLimit(limitOf({ limit })),
+    );
+    return { extrinsics: rows.map(extJson), raw_window_from: await rawWindowStart(pool) };
+  });
+
+  /** `<height>:<index>`, or `<blockHash>:<index>`. */
+  app.get("/api/v1/extrinsics/:ref", async (req, reply) => {
+    const ref = String((req.params as any).ref);
+    const m = ref.match(/^(?:(\d+)|(0x[0-9a-fA-F]{64})):(\d+)$/);
+    if (!m) return bad(reply, "reference must be <height>:<index> or <blockHash>:<index>");
+    const byHash = !!m[2];
+    const { rows } = await q(
+      `select ${EXT_COLS} from extrinsics where ${byHash ? "lower(block_hash)" : "height"} = $1 and ext_index = $2`,
+      [byHash ? m[2]!.toLowerCase() : Number(m[1]), Number(m[3])],
+    );
+    if (!rows[0]) return missing(reply, "this extrinsic");
+    const events = await q(`select ${EVENT_COLS} from events where height = $1 and ext_index = $2 order by event_index`, [Number(rows[0].height), Number(rows[0].ext_index)]);
+    return { extrinsic: extJson(rows[0]), events: events.rows.map(eventJson) };
+  });
+
+  app.get("/api/v1/events", async (req, reply) => {
+    const { section, method, signer, before, limit } = query(req);
+    if (signer && !SS58.test(signer)) return bad(reply, "signer must be an SS58 address");
+    if (method && !section) return bad(reply, "method requires section");
+    const f = filters(before, "event_index");
+    if (section) f.add("section = ?", section);
+    if (method) f.add("method = ?", method);
+    if (signer) f.add("(height, ext_index) in (select height, ext_index from extrinsics where signer = ?)", signer);
+    const { rows } = await q(
+      `select ${EVENT_COLS} from events where ${f.where()} order by height desc, event_index desc limit ${f.limitPlaceholder()}`,
+      f.paramsWithLimit(limitOf({ limit })),
+    );
+    return { events: rows.map(eventJson), raw_window_from: await rawWindowStart(pool) };
+  });
+
+  app.get("/api/v1/transfers", async (req, reply) => {
+    const { address, before, limit } = query(req);
+    if (!address || !SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    const cur = cursor(before, "event_index");
+    // Parameters: cursor, address (twice), then the page limit.
+    const params = [...cur.params, address, address, limitOf({ limit })];
+    const first = cur.params.length + 1;
+    const { rows } = await q(
+      `select height, event_index, time, from_address, to_address, amount_planck from transfers
+       where ${cur.sql} and (from_address = $${first} or to_address = $${first + 1})
+       order by height desc, event_index desc limit $${first + 2}`,
+      params,
+    );
+    return {
+      transfers: rows.map((t) => ({ ...t, height: Number(t.height), amount_planck: amount(t.amount_planck) })),
+      raw_window_from: await rawWindowStart(pool),
+      note: "Balance transfers between accounts (balances.Transfer). Escrow and settlements are not transfers; see the channel and settlement routes.",
+    };
+  });
+
+  /**
+   * Account view: a live balance read from finalized chain state on request,
+   * plus everything indexed about the account on each side of the market.
+   */
+  app.get("/api/v1/accounts/:address", async (req, reply) => {
+    const address = String((req.params as any).address);
+    if (!SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    const headHash = await rpc.call<string>("chain_getFinalizedHead", []);
+    const head = Number.parseInt((await rpc.call<any>("chain_getHeader", [headHash])).number, 16);
+    const reader = await deps.reader();
+    const account = (await reader.get("system", "account", [address], headHash)) as { nonce?: number; data?: { free?: unknown; reserved?: unknown; frozen?: unknown } } | null;
+    const [provider, sent, transfers, channels, sessions, identities, rewards, slashing, vouchers] = await Promise.all([
+      q(`select address, registered_height, self_stake_planck, delegated_stake_planck, commission_rate_ppb, is_active, benchmark_cap, calibration_version,
+                cap_gflops_per_sec, assurance_tier, blacklisted, first_seen_height, attested_inventory
+         from providers where address = $1`, [address]),
+      q(`select count(*)::int as n, min(height) as first, max(height) as last from (select height from extrinsics where signer = $1 order by height desc limit 10000) s`, [address]),
+      q(`select count(*) filter (where from_address = $1)::int as sent, count(*) filter (where to_address = $1)::int as received,
+                coalesce(sum(amount_planck) filter (where from_address = $1), 0)::numeric as sent_planck,
+                coalesce(sum(amount_planck) filter (where to_address = $1), 0)::numeric as received_planck
+         from transfers where from_address = $1 or to_address = $1`, [address]),
+      q(`select count(*) filter (where payer = $1)::int as payer_channels, count(*) filter (where provider = $1)::int as provider_channels,
+                count(*) filter (where payer = $1 and status in ('open', 'pending_ack', 'disputed', 'settlement_posted'))::int as payer_open,
+                coalesce(sum(escrow_planck) filter (where payer = $1), 0)::numeric as payer_escrow,
+                count(distinct provider) filter (where payer = $1)::int as providers_used
+         from compute_channels where payer = $1 or provider = $1`, [address]),
+      q(`select 'delegate' as role, owner as counterparty, created_height, status, spent_planck, calls_executed from agent_sessions where delegate = $1
+         union all select 'owner', delegate, created_height, status, spent_planck, calls_executed from agent_sessions where owner = $1
+         order by created_height desc limit 50`, [address]),
+      q(`select agent_id, name, agent_type, status, verified_by, reputation_score, tasks_completed from agent_identities where owner = $1 limit 50`, [address]),
+      q(`select kind, count(*)::int as n, sum(amount_planck)::numeric as planck from reward_records where recipient = $1 group by 1`, [address]),
+      q(`select scope, reason, amount_planck, height, method from slashing_records where subject = $1 order by height desc limit 20`, [address]),
+      q(`select instrument, count(*)::int as n, sum(amount_planck)::numeric as planck, min(height) as first, max(height) as last from voucher_records where beneficiary = $1 group by 1`, [address]),
+    ]);
+    const c = channels.rows[0] ?? {};
+    const observed =
+      provider.rows[0] || sent.rows[0]?.n || transfers.rows[0]?.sent || c.payer_channels || c.provider_channels || sessions.rows.length ||
+      identities.rows.length || rewards.rows.length || vouchers.rows[0]?.n;
+    if (!observed && account === null) return missing(reply, "this account");
+    const miner = provider.rows[0];
+    return {
+      address,
+      roles: [
+        ...(c.payer_channels ? ["payer"] : []),
+        ...(c.provider_channels || miner ? ["miner"] : []),
+        ...(sessions.rows.some((s: Row) => s.role === "delegate") ? ["delegated key"] : []),
+        ...(sessions.rows.some((s: Row) => s.role === "owner") ? ["session owner"] : []),
+        ...(identities.rows.length ? ["agent identity owner"] : []),
+        ...(sent.rows[0]?.n ? ["extrinsic signer"] : []),
+      ],
+      balance: {
+        free_planck: integer(account?.data?.free) ?? "0", reserved_planck: integer(account?.data?.reserved) ?? "0", frozen_planck: integer(account?.data?.frozen) ?? "0",
+        nonce: account?.nonce ?? 0, read_at_height: head, source: "live storage read (system.account) at the finalized head",
+      },
+      miner: miner
+        ? {
+            registered_height: num(miner.registered_height), self_stake_planck: amount(miner.self_stake_planck), delegated_stake_planck: amount(miner.delegated_stake_planck),
+            commission_rate_ppm: miner.commission_rate_ppb === null ? null : miner.commission_rate_ppb / 1000, is_active: flag(miner.is_active),
+            benchmark_cap: miner.benchmark_cap, calibration_version: miner.calibration_version, assurance_tier: miner.assurance_tier,
+            attested_inventory: miner.attested_inventory, blacklisted: miner.blacklisted,
+            note: "A benchmark cap is a calibrated ceiling and attested inventory is a record on file — neither is live GPU utilization.",
+          }
+        : null,
+      extrinsics: {
+        sent: sent.rows[0]?.n ?? 0, capped: (sent.rows[0]?.n ?? 0) >= 10000, first_height: num(sent.rows[0]?.first), last_height: num(sent.rows[0]?.last),
+        window_from: await rawWindowStart(pool),
+      },
+      transfers: {
+        sent: transfers.rows[0]?.sent ?? 0, received: transfers.rows[0]?.received ?? 0,
+        sent_planck: amount(transfers.rows[0]?.sent_planck ?? "0"), received_planck: amount(transfers.rows[0]?.received_planck ?? "0"),
+      },
+      channels: {
+        as_payer: c.payer_channels ?? 0, as_provider: c.provider_channels ?? 0, payer_open: c.payer_open ?? 0,
+        payer_escrow_locked_planck: amount(c.payer_escrow ?? "0"), distinct_providers: c.providers_used ?? 0,
+      },
+      delegated_sessions: sessions.rows.map((s: Row) => ({ ...s, created_height: Number(s.created_height), spent_planck: amount(s.spent_planck) })),
+      agent_identities: identities.rows,
+      rewards: rewards.rows.map((r: Row) => ({ ...r, planck: amount(r.planck) })),
+      slashing: slashing.rows.map((r: Row) => ({ ...r, height: Number(r.height), amount_planck: amount(r.amount_planck) })),
+      voucher_issuance: vouchers.rows.map((v: Row) => ({ ...v, planck: amount(v.planck), first: Number(v.first), last: Number(v.last) })),
+      note: "Roles are inferred from observed on-chain activity. A paying key may be a delegated session key or a one-off key; none of this identifies a unique agent or person.",
+    };
+  });
+
+  /** Resolve free text to a page. Never an unindexed guess: unknown input is a 404. */
   app.get("/api/v1/search", async (req, reply) => {
-    const raw = String((req.query as any).q ?? "").trim();
-    if (/^\d+$/.test(raw)) return { type: "block", id: raw };
-    if (SS58_RE.test(raw)) return { type: "account", id: raw };
-    if (HASH_RE.test(raw)) {
-      const h = raw.toLowerCase();
-      const { rows } = await q(
-        `select 'block' as type, height::text as id from blocks where lower(hash) = $1 limit 1`,
+    const text = String(query(req).q ?? "").trim();
+    if (/^\d+$/.test(text)) return { type: "block", id: text };
+    if (/^\d+:\d+$/.test(text)) return { type: "extrinsic", id: text };
+    if (SS58.test(text)) return { type: "account", id: text };
+    if (/^[a-zA-Z][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/.test(text)) {
+      const [section, method] = text.split(".") as [string, string];
+      const known = await q(
+        `select exists (select 1 from compute_events where section = $1 and method = $2)
+             or exists (select 1 from extrinsics where section = $1 and method = $2) as seen`,
+        [section, method],
+      );
+      if (known.rows[0]?.seen === true) return { type: "call", id: text };
+      return reply.code(404).send({ error: "no indexed call with that name" });
+    }
+    if (HASH.test(text)) {
+      const h = text.toLowerCase();
+      const found = await q(
+        `select 'block' as type, height::text as id from blocks where lower(hash) = $1
+         union all select 'channel', channel_id from compute_channels where channel_id = $1
+         union all select 'offer', offer_key from compute_offers where offer_key = $1
+         union all select 'model', model_hash from models where model_hash = $1
+         union all select 'agent', agent_id from agent_identities where agent_id = $1
+         limit 1`,
         [h],
       );
-      if (rows[0]) return { type: rows[0].type, id: rows[0].id };
-      const { rows: ch } = await q(
-        `select 'channel' as type, channel_id as id from compute_channels where lower(channel_id) = $1 limit 1`,
-        [h],
-      );
-      if (ch[0]) return { type: ch[0].type, id: ch[0].id };
-      return reply.code(404).send({ error: "no indexed block or channel with that hash" });
+      if (found.rows[0]) return { type: found.rows[0].type, id: found.rows[0].id };
+      return reply.code(404).send({ error: "no indexed block, channel, offer, model or agent with that hash" });
     }
-    const call = raw.match(/^(\w+)\.(\w+)$/);
-    if (call) {
-      const { rows } = await q(`select 1 from extrinsics where section = $1 and method = $2 limit 1`, [
-        call[1],
-        call[2],
-      ]);
-      if (rows[0]) return { type: "call", id: raw };
-    }
-    return bad(reply, "Enter a block height, 0x hash, SS58 address, or section.method call");
+    if (/^0x[0-9a-fA-F]{64}:\d+$/.test(text)) return { type: "extrinsic", id: text };
+    return bad(reply, "Enter a block height, <height>:<index>, a 0x hash, an SS58 address, or section.method");
   });
 }
+
+export type { FastifyReply, FastifyRequest };
