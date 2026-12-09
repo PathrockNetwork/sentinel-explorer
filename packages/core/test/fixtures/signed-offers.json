@@ -1,0 +1,121 @@
+{
+  "_source": "Public signed data captured from FLOP Testnet on 2026-12-09: mailbox listing rows and one accepted on-chain open. Pins the signature preimage format.",
+  "genesis": "0x918abd58fb16306b30ef3886514cfaebffecb4de43e82b6f8ec4795c43cfd800",
+  "mailbox": [
+    {
+      "offer": {
+        "feeProfile": 1,
+        "miner": "5Exca7qwRJsxF3gzJU6jvqjDR5aSTcQvxupfUJaCcRPaEtno",
+        "modelHash": "0x68ea6d37ba07a5725bd9ec63053ea7b3cca2a224282b816b66fd43e73696bd8e",
+        "precision": 2,
+        "enclaveKey": "0xbeebb684d4b9b7d2c6fffd264d4361772ea3a4f9044f0484f7ce7a3d683a9a0a",
+        "minEscrow": "20000000001",
+        "maxTurns": 1024,
+        "maxDuration": "3600",
+        "reattestEvery": 1,
+        "capacityHint": 1,
+        "expiry": "1134541",
+        "nonce": "14383794599602297557"
+      },
+      "minerSignature": "0x6af0362bb2a7eacab1606afb2d484590c468ccb81499aefccabedb2369fcec38e410df1b39b1f8f32214920e02813ed8600501c3a7f3dabc3b4db7efd0740182",
+      "publishedAt": 1796778873894
+    },
+    {
+      "offer": {
+        "feeProfile": 1,
+        "miner": "5GhLkGY3ujf4RqhAQxbTEr7ZqPg5fzEu5NGBk3Kq6kx3ogW2",
+        "modelHash": "0x4f8fcb1427199f8eaeaab751b6df123366a5792d021a695223c2c78e9e2634ce",
+        "precision": 2,
+        "enclaveKey": "0x14485eeb7c3b2b16b963c183dcc789b2b03841708c080e6edc2022e85d306d15",
+        "minEscrow": "1000000000000000000",
+        "maxTurns": 1024,
+        "maxDuration": "1200",
+        "reattestEvery": 1,
+        "capacityHint": 1,
+        "expiry": "1134541",
+        "nonce": "3439452735353942861"
+      },
+      "minerSignature": "0x2010dbfc4762df8ee03f40c32f342a0022c212c94bc321e36d8f1ceccbb5ac4ae9755b3cc38871bb37007f2517183e40f69f65c47c58330b3bbaafa4dfd7388b",
+      "publishedAt": 1796778873887
+    }
+  ],
+  "onchain": {
+    "height": 1133934,
+    "blockHash": "0x50a8ba48aa9aef7cbb26078c8de1798cd750e08ab548f5004fea16a6ac93997d",
+    "extIndex": 16,
+    "signer": "5E2WQLYnRZQzeVULnd7EMU4tFUBR8vhjvTxwAreHH1djbhC3",
+    "method": "openChannelWithProfiledOffer",
+    "args": {
+      "offer": {
+        "miner": "5HEVrSf7zKfopqdutZ6B73RjApCuUctF9LhmZNPk6qXAGvdq",
+        "modelHash": "0x2dc476dabd39fb86d216e04f3c50313a22fa9e5bfa65f8e236557c30ddfaba55",
+        "precision": "BF16",
+        "enclaveKey": "0x641fe75c1ff51e899ddb3ae789cb4263348ece92b1483efde87581b9aa853107",
+        "minEscrow": "0x000000000000000019ac8532c2790000",
+        "sla": {
+          "maxTurns": 1024,
+          "maxDuration": 1200,
+          "reattestEvery": 1
+        },
+        "capacityHint": 1,
+        "expiry": 1134256,
+        "nonce": "0x0a0f23517408da2b",
+        "forward": null
+      },
+      "minerSignature": "0xc042db15443a512fdcdee2a8a3f67a4e5b4a4232da12692adcb493370c67dc6470f60141aad3745d0ed74d94cde396bd36e1ca312fe49fae3c84f1d64ae2608f",
+      "measuredRoot": "0x2dc476dabd39fb86d216e04f3c50313a22fa9e5bfa65f8e236557c30ddfaba55",
+      "decodePolicyHash": "0xe991156ea50360c72a72245ce48f13dda2b4fb5a3abf146872abe93b2c0587a9",
+      "agentKey": "0x06f9c7f546d25c4ba09c5360b015429888127357c4cec970f7fb3ebe0eed9d56",
+      "escrow": "0x00000000000000008d79a8f7e67ed800",
+      "agentSignature": "0x7eb6beb257d9c67a496d710c49e6e5342026facb26d4646813aeab77a0a43e561cf35805ab22a1568a141b6a5da4fa78e79f4f4d663a0b6bd3619942b8a20d87",
+      "settlementClass": "Standard",
+      "feeProfile": 1
+    },
+    "events": [
+      {
+        "method": "ChannelFeeProfilePinned",
+        "data": {
+          "channelId": "0x149ac1f2b1f18b4785f93231f5929fa2e174b8b739f4d14530695b7570bdfd2f",
+          "profile": 1
+        }
+      },
+      {
+        "method": "AssuranceClassPinned",
+        "data": {
+          "channelId": "0x149ac1f2b1f18b4785f93231f5929fa2e174b8b739f4d14530695b7570bdfd2f",
+          "class": "TeeToploc"
+        }
+      },
+      {
+        "method": "ChannelOpened",
+        "data": {
+          "channelId": "0x149ac1f2b1f18b4785f93231f5929fa2e174b8b739f4d14530695b7570bdfd2f",
+          "agent": "5E2WQLYnRZQzeVULnd7EMU4tFUBR8vhjvTxwAreHH1djbhC3",
+          "miner": "5HEVrSf7zKfopqdutZ6B73RjApCuUctF9LhmZNPk6qXAGvdq",
+          "escrow": "0x00000000000000008d79a8f7e67ed800",
+          "measuredRoot": "0x2dc476dabd39fb86d216e04f3c50313a22fa9e5bfa65f8e236557c30ddfaba55"
+        }
+      },
+      {
+        "method": "CalibrationSnapshotted",
+        "data": {
+          "channelId": "0x149ac1f2b1f18b4785f93231f5929fa2e174b8b739f4d14530695b7570bdfd2f",
+          "miner": "5HEVrSf7zKfopqdutZ6B73RjApCuUctF9LhmZNPk6qXAGvdq",
+          "capGflopsPerSec": 2736,
+          "assuranceTier": "Soft",
+          "calibrationVersion": 2,
+          "softTierSpotCheckRatePpm": 25000
+        }
+      },
+      {
+        "method": "OfferAccepted",
+        "data": {
+          "channelId": "0x149ac1f2b1f18b4785f93231f5929fa2e174b8b739f4d14530695b7570bdfd2f",
+          "miner": "5HEVrSf7zKfopqdutZ6B73RjApCuUctF9LhmZNPk6qXAGvdq",
+          "offerNonce": "0x0a0f23517408da2b",
+          "expiry": 1134256
+        }
+      }
+    ]
+  }
+}
