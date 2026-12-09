@@ -315,13 +315,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (SS58.test(text)) return { type: "account", id: text };
     if (/^[a-zA-Z][a-zA-Z0-9_]*\.[a-zA-Z_][a-zA-Z0-9_]*$/.test(text)) {
       const [section, method] = text.split(".") as [string, string];
-      const known = await q(
-        `select exists (select 1 from compute_events where section = $1 and method = $2)
-             or exists (select 1 from extrinsics where section = $1 and method = $2) as seen`,
+      // A name is a call when an extrinsic used it; otherwise an event, if one was recorded.
+      const seen = await q(
+        `select exists (select 1 from extrinsics where section = $1 and method = $2) as call,
+                exists (select 1 from events where section = $1 and method = $2) as event,
+                exists (select 1 from compute_events where section = $1 and method = $2) as compute_event`,
         [section, method],
       );
-      if (known.rows[0]?.seen === true) return { type: "call", id: text };
-      return reply.code(404).send({ error: "no indexed call with that name" });
+      const s = seen.rows[0] ?? {};
+      if (s.call === true) return { type: "call", id: text };
+      if (s.event === true) return { type: "event", id: text };
+      if (s.compute_event === true) return reply.code(404).send({ error: "this event is recorded in compute history, but its raw rows are outside the rolling window" });
+      return reply.code(404).send({ error: "no indexed call or event with that name" });
     }
     if (HASH.test(text)) {
       const h = text.toLowerCase();
