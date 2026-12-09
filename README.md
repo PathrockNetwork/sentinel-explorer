@@ -17,21 +17,56 @@ ever claims live GPU utilization, the exact number of AI agents, or anything
 else public data cannot honestly support.
 
 - Runtime: Substrate (FLOP testnet, spec `flop-testnet`, FLOP 18 decimals, SS58 42)
-- Live discovery audit: `docs/discovery/` — pallet inventory, RPC surface, decoded sample block
-- Status: pre-MVP. Chain indexing, decode and API are in place; compute-market
-  collectors (offers, gateway catalog, faucet) and the observatory probes are
-  the next phase.
+- Live discovery audit: `docs/discovery/` — pallet inventory, compute surface,
+  off-chain sources, decoded sample block
+- Status: MVP-shaped. Chain indexing with runtime-aware decoding, the full
+  compute-market model (offers with local signature verification, sessions,
+  settlements), off-chain collectors, observatory probes and deterministic
+  reports all run against the live testnet.
 
 ## Layout
 
 ```
-packages/core       schema (Drizzle), JSON-RPC client, Substrate decoding, audit tool
-packages/indexer    finalized-head follower + backfill + retention + hourly rollup
-packages/api        Fastify REST API at /api/v1/* (serves the web build)
+packages/core       schema (Drizzle), JSON-RPC client, Substrate decoding,
+                    signed-offer verification, storage reader, audit tool
+packages/indexer    finalized-head follower, backfill, retention, hourly rollups,
+                    chain-state snapshots, off-chain collectors, observatory
+                    probes, offer liveness, deterministic signals
+packages/api        Fastify REST API at /api/v1/* (serves the web build; hosts
+                    the read-only RPC relay)
 packages/web        React SPA (Vite) — explorer UI
 deploy/             systemd unit templates (api + indexer)
-docs/discovery/    live FLOP runtime audit — checked-in inventory
+docs/discovery/     live FLOP runtime audit, compute surface, off-chain sources
 ```
+
+## How the data is built
+
+- **Ingestion** follows the finalized head only. Raw extrinsics, events and
+  transfers are a rolling window (`EVENT_RETAIN_HOURS`); block summaries,
+  hourly rollups and every compute-native record are kept for the whole
+  indexed range. Heights the RPC refuses are recorded in `ingestion_gaps`,
+  never skipped silently.
+- **Decoding** uses the runtime metadata that was live at each block,
+  persisted per specVersion, so history stays decodable across upgrades.
+- **Signed offers** are verified locally against the pallet's signature
+  preimages — from the official listing and from on-chain opens alike. The
+  listing is never trusted: `signature_valid` is this explorer's own check.
+- **Rollups** are recomputed whole per dirty hour from the kept tables, so
+  they are exact however blocks arrived.
+- **Chain-state snapshots** (models, miner registration, validators, agent
+  identities, protocol totals) are read from storage on a gentle separate
+  budget, page by page.
+- **Off-chain collectors** capture the offer listing, gateway catalog, faucet
+  limits and documentation statements — timestamped and hashed. Third-party
+  numbers (stake, settled counts) are stored as *reported*, next to this
+  explorer's own verification.
+- **Deterministic signals** compare recorded observations (for example: the
+  documentation's "unscored" statement against the on-chain campaign state)
+  and publish reports whose every claim links to an evidence row.
+- **The RPC console** reaches the public testnet RPC through a read-only
+  relay (`/api/v1/rpc/*`, whitelisted methods), because that RPC sends no
+  CORS headers; custom endpoints are called directly from the browser when
+  they allow it. See `docs/discovery/off-chain-sources.md`.
 
 ## Quick start
 
