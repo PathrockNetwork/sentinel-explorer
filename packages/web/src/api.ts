@@ -160,6 +160,8 @@ export type Provider = {
   commission_rate_ppm: number | null; assurance_tier: string | null; calibration_version: number | null; cap_gflops_per_sec: string | null; blacklisted: boolean;
   channels_opened: number; channels_settled: number; channels_refunded: number; payment_planck: string | null; refund_planck: string | null; slash_planck: string | null;
   work_gn: string | null; disputes_opened: number; fraud_upheld: number; failed_acks: number; ghost: { completed: number; expired: number }; offers_accepted: number; populations: Populations;
+  /** True when the offer listing attaches an endpoint URL to this miner's offers (reported, not verified). */
+  listed_endpoint?: boolean;
 };
 export type ProviderList = { providers: Provider[]; total_active_in_window: number; registration_snapshot: RegistrationSnapshot; window_hours: number; definitions: Record<string, string>; note: string };
 export type ProviderDetail = {
@@ -173,6 +175,8 @@ export type ProviderDetail = {
   window: Record<string, number | string>;
   indexed_total: Record<string, number | string>;
   populations: Populations & { blacklisted: boolean };
+  /** URLs the offer listing attaches to this miner's offers: reported, unverified, never probed. */
+  listed_endpoints: string[];
   models: { model_hash: string; registry_name: string | null; gateway_id: string | null; gpu_model: string | null; vram_gb: number | null; tee_type: string | null; status: string | null; registered_height: number | null; updated_height: number | null }[];
   live_offers: { count: number; min_escrow_planck?: string | null; max_turns?: number };
   recent_channels: Channel[];

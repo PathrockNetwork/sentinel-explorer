@@ -40,6 +40,7 @@ function MinersList({ live }: { live: boolean }) {
       <div style={tileGrid}>
         <Tile label="Active in window" value={int(d?.total_active_in_window)} hint={`miners with any indexed activity · ${windowLabel(Number(hours))}`} />
         <Tile label="Advertising" value={int(d?.providers.filter((p) => p.populations.advertising).length)} hint="on this page: with a live signed offer" />
+        <Tile label="Reachability" value="not observed" hint="no observed source provides a miner's signed endpoint ad, so no miner endpoint is probed" />
         <Tile label="Top miner paid" value={compactFlop(d?.providers[0]?.payment_planck)} definition="compute_revenue@1" hint={`in the last ${windowLabel(Number(hours))}`} />
         <Tile label="Registry snapshot" value={snap?.status === "complete" ? "complete" : snap?.status ?? "—"} tone={snap?.status === "in progress" ? "warn" : undefined} hint={snap ? `${int(snap.miners_read)} miners read${snap.registered_total !== null ? ` of ${int(snap.registered_total)} registered` : ""}` : undefined} />
       </div>
@@ -66,7 +67,7 @@ function MinersList({ live }: { live: boolean }) {
               {d?.providers.map((p: Provider) => (
                 <tr key={p.address}>
                   <td style={td}><Addr address={p.address} to={href("miners", p.address)} head={10} tail={8} />{p.blacklisted && <div style={{ marginTop: 4 }}><Status s="blacklisted" /></div>}</td>
-                  <td style={td}><Populations populations={p.populations} /></td>
+                  <td style={td}><Populations populations={p.populations} listedEndpoint={p.listed_endpoint} /></td>
                   <td style={tdNum}>{int(p.channels_opened)}</td>
                   <td style={tdNum}>{int(p.channels_settled)}</td>
                   <td style={tdNum}>{int(p.channels_refunded)}</td>
@@ -86,7 +87,7 @@ function MinersList({ live }: { live: boolean }) {
   );
 }
 
-function Populations({ populations: p }: { populations: Provider["populations"] }) {
+function Populations({ populations: p, listedEndpoint = false }: { populations: Provider["populations"]; listedEndpoint?: boolean }) {
   const flag = (on: boolean | null, label: string, title: string) =>
     on === null ? <span key={label} className="chip chip-muted" title={`${label}: not known yet (registry pass in progress)`}>{label}?</span>
     : on ? <span key={label} className={`chip ${label === "settling" ? "chip-ok" : "chip-brand"}`} title={title}>{label}</span> : null;
@@ -96,6 +97,7 @@ function Populations({ populations: p }: { populations: Provider["populations"] 
       {flag(p.calibrated, "calibrated", "Has an accepted benchmark cap")}
       {flag(p.advertising, "advertising", "Has a live signed offer")}
       {flag(p.settling, "settling", "Settled at least one channel in the window")}
+      {listedEndpoint && <span className="chip chip-muted" title="The offer listing attaches an endpoint URL to this miner's offers: reported, not verified">endpoint listed</span>}
       {!p.calibrated && !p.advertising && !p.settling && p.registered !== true && <span style={{ color: "var(--tx3)", font: "400 12px/1 sans-serif" }}>seen only</span>}
     </span>
   );
@@ -141,7 +143,7 @@ function MinerProfile({ address }: { address: string }) {
           { k: "Assurance tier", v: p.hardware.assurance_tier ?? "—" },
           { k: "Calibration version", v: p.hardware.calibration_version === null ? "—" : `v${p.hardware.calibration_version}` },
           { k: "Attested GPU inventory", v: p.hardware.attested_inventory ? `${JSON.stringify(p.hardware.attested_inventory)}` : <span style={{ color: "var(--tx3)" }}>none on record</span> },
-          { k: "Public endpoint", v: p.endpoint ? <a href={p.endpoint.url} style={{ color: "var(--brand)", textDecoration: "none" }} title={p.endpoint.note}>{p.endpoint.url}</a> : <span style={{ color: "var(--tx3)" }}>none observed</span> },
+          { k: "Endpoint listed by the offer listing", v: d.listed_endpoints.length ? <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>{d.listed_endpoints.map((url) => <span key={url} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}><span style={{ color: "var(--tx2)" }}>{url}</span><span className="chip chip-muted">reported · unverified · not probed</span></span>)}</span> : <span style={{ color: "var(--tx3)" }}>none listed</span>, title: "The listing's own assertion next to this miner's offers. It is not the miner's signed endpoint ad, and this explorer does not contact it." },
         ]} />
         <div style={{ padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
           <Note>{p.hardware.note}</Note>
