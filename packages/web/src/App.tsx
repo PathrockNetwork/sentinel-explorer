@@ -326,7 +326,7 @@ export default function App() {
           </div>
 
           {page === "overview" && <Overview d={d} live={live} />}
-          {page === "blocks" && <Blocks live={live} />}
+          {page === "blocks" && <Blocks live={live} net={d.net} />}
           {page === "extrinsics" && <Extrinsics live={live} />}
           {page === "events" && <Events live={live} />}
           {page === "transfers" && <Transfers live={live} />}

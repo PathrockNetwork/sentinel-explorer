@@ -266,6 +266,8 @@ const withQuery = (path: string, params: Record<string, string | number | undefi
 export const getNetwork = () => get<Network>("/api/v1/stats");
 export const getSeries = (hours = 24) => get<Series>(`/api/v1/series?hours=${hours}`);
 export const getBlocks = (limit = 25, before?: number) => get<{ blocks: Block[] }>(withQuery("/api/v1/blocks", { limit, before }));
+export const getBlockPage = (opts: { page: number; limit: number; order: "newest" | "oldest"; hours?: number; at?: string }) =>
+  get<{ blocks: Block[]; total: number; page: number; at: string }>(withQuery("/api/v1/blocks", opts));
 export const getBlock = (id: number | string) => get<BlockDetail>(`/api/v1/blocks/${enc(String(id))}`);
 export const getExtrinsics = (opts: { limit?: number; before?: string; signer?: string; section?: string; method?: string } = {}) => get<{ extrinsics: Extrinsic[]; raw_window_from: number | null }>(withQuery("/api/v1/extrinsics", opts));
 export const getExtrinsic = (ref: string) => get<{ extrinsic: Extrinsic; events: ChainEvent[] }>(`/api/v1/extrinsics/${enc(ref)}`);

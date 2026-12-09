@@ -5,46 +5,17 @@
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TX, mono, sans } from "../components/ui";
-import { Addr, Call, DetailHeader, EventKind, Flop, Hash, Height, Json, Note, Status, th, thNum, td, tdMono, tdNum, When, Dash } from "../components/pieces";
-import { getBlock, getBlocks, type Block, type BlockDetail } from "../api";
-import { useLive } from "../useLive";
+import { Addr, Call, DetailHeader, EventKind, Flop, Hash, Json, Note, Status, th, td, tdMono, When, Dash } from "../components/pieces";
+import { getBlock, type Network, type BlockDetail } from "../api";
+import { BlocksList } from "./BlocksList";
 import { useLoad } from "../useLoad";
 import { href, useRoute } from "../useRoute";
 import { int } from "../format";
 
-export function Blocks({ live }: { live: boolean }) {
+export function Blocks({ live, net }: { live: boolean; net: Network | null }) {
   // The list and the detail are separate components: neither returns before its own hooks.
   const id = useRoute().segments[1];
-  return id !== undefined ? <BlockDetail id={id} /> : <BlocksList live={live} />;
-}
-
-function BlocksList({ live }: { live: boolean }) {
-  const page = useLive(() => getBlocks(25), [], live, 4_000, "blocks");
-  const rows = page.data?.blocks ?? [];
-  return (
-    <Section title="Finalized blocks" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>newest first · finalized only</span>}>
-      {page.data && rows.length === 0 ? (
-        <EmptyState title="No blocks indexed yet" text="The indexer is starting; the finalized window appears here within moments." />
-      ) : (
-        <ResponsiveTable primaryColumn={0}>
-          <thead><tr><th style={th}>Height</th><th style={th}>Hash</th><th style={th}>Time</th><th style={thNum}>Extrinsics</th><th style={thNum}>Events</th><th style={thNum}>Fees</th><th style={thNum}>Signers</th></tr></thead>
-          <tbody>
-            {rows.map((b: Block) => (
-              <tr key={b.height}>
-                <td style={tdMono}><Height height={b.height} /></td>
-                <td style={td}><Hash value={b.hash} head={10} tail={8} /></td>
-                <td style={td}><When iso={b.time} /></td>
-                <td style={tdNum}>{int(b.extrinsic_count)}</td>
-                <td style={tdNum}>{int(b.event_count)}</td>
-                <td style={tdNum}><Flop planck={b.fees_planck} maxFraction={3} /></td>
-                <td style={tdNum}>{int(b.signers)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </ResponsiveTable>
-      )}
-    </Section>
-  );
+  return id !== undefined ? <BlockDetail id={id} /> : <BlocksList live={live} net={net} />;
 }
 
 export function BlockDetail({ id }: { id: string }) {
