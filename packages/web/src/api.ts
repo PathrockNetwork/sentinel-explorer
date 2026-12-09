@@ -270,6 +270,13 @@ export const getBlockPage = (opts: { page: number; limit: number; order: "newest
   get<{ blocks: Block[]; total: number; page: number; at: string }>(withQuery("/api/v1/blocks", opts));
 export const getBlock = (id: number | string) => get<BlockDetail>(`/api/v1/blocks/${enc(String(id))}`);
 export const getExtrinsics = (opts: { limit?: number; before?: string; signer?: string; section?: string; method?: string } = {}) => get<{ extrinsics: Extrinsic[]; raw_window_from: number | null }>(withQuery("/api/v1/extrinsics", opts));
+export type ExtrinsicSummary = {
+  at: string; total: number; successful: number; failed: number; unknown: number;
+  families: { section: string; calls: number }[]; top_family_hourly: number[];
+};
+export const getExtrinsicSummary = (hours: number) => get<ExtrinsicSummary>(withQuery("/api/v1/extrinsics/summary", { hours }));
+export const getExtrinsicPage = (opts: { hours: number; page: number; limit: number; section?: string; method?: string; signer?: string; result?: string; anchor?: string }) =>
+  get<{ total: number; page: number; anchor: string; extrinsics: (Extrinsic & { time: string | null })[] }>(withQuery("/api/v1/extrinsics/browse", opts));
 export const getExtrinsic = (ref: string) => get<{ extrinsic: Extrinsic; events: ChainEvent[] }>(`/api/v1/extrinsics/${enc(ref)}`);
 export const getEvents = (opts: { limit?: number; before?: string; section?: string; method?: string; signer?: string } = {}) => get<{ events: ChainEvent[]; raw_window_from: number | null }>(withQuery("/api/v1/events", opts));
 export const getTransfers = (opts: { address?: string; limit?: number; before?: string } = {}) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", opts));
