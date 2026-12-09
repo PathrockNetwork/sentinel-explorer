@@ -14,7 +14,9 @@ import { Settlements } from "./pages/Settlements";
 import { Blocks } from "./pages/Blocks";
 import { Extrinsics } from "./pages/Extrinsics";
 import { Events } from "./pages/Events";
+import { Transfers } from "./pages/Transfers";
 import { Account } from "./pages/Account";
+import { Accounts } from "./pages/Accounts";
 import { Validators, Agents } from "./pages/Participants";
 import { Rewards, Vouchers } from "./pages/Economy";
 import { Verification } from "./pages/Verification";
@@ -37,48 +39,52 @@ export type Theme = "dark" | "light" | "system";
 
 const TITLES: Record<PageId, string> = {
   overview: "Sentinel Overview",
-  offers: "Compute market",
+  blocks: "Blocks",
+  extrinsics: "Extrinsics",
+  events: "Events",
+  transfers: "Transfers",
+  offers: "Offers",
   miners: "Miners",
   models: "Models",
   sessions: "Sessions",
   settlements: "Settlements",
-  blocks: "Blocks",
-  extrinsics: "Extrinsics",
-  events: "Events",
+  accounts: "Accounts",
   validators: "Validators",
-  agents: "Agent identities",
+  agents: "Agents",
   rewards: "Rewards & subsidies",
-  vouchers: "Voucher records",
-  verification: "Disputes & slashing",
+  vouchers: "Vouchers",
   observatory: "Observatory",
+  verification: "Disputes & slashing",
   reports: "Reports",
-  endpoints: "Network",
-  rpc: "RPC Console",
   api: "API Reference",
+  rpc: "RPC Console",
+  endpoints: "Endpoints",
   settings: "Settings",
   account: "Account",
 };
 
 const SUBTITLES: Record<PageId, string> = {
-  overview: "Finalized activity, indexer coverage, and the compute economy as observed.",
+  overview: "Key stats, the latest finalized blocks and extrinsics, and indexer health.",
+  blocks: "Finalized blocks with their decoded extrinsics and events.",
+  extrinsics: "Decoded finalized calls, filterable by call and signer.",
+  events: "Decoded finalized events, filterable by section and method.",
+  transfers: "Balance transfers between accounts inside the raw window.",
   offers: "Signed compute offers with their terms. A signature proves the miner signed these terms — nothing more.",
   miners: "Compute providers: registration, calibration and observed activity. Populations, not ranks.",
   models: "The registry record, the gateway catalog, and the demand this explorer indexed.",
   sessions: "The economic lifecycle of inference sessions on chain. Not the AI execution trace.",
   settlements: "Every value movement with its meaning. Only payments to miners are compute revenue.",
-  blocks: "Finalized blocks with their decoded extrinsics and events.",
-  extrinsics: "Decoded finalized calls, filterable by call and signer.",
-  events: "Decoded finalized events, filterable by section and method.",
+  accounts: "Signing keys observed in the raw window — not a count of agents.",
   validators: "The staking registry and the consensus set, as read from chain storage.",
   agents: "The on-chain agent identity registry: declared identities, not proof of autonomy.",
   rewards: "Block rewards, staking distributions and subsidies as recorded on chain.",
   vouchers: "Observed issuance of the campaign's instruments. A record, not an eligibility decision.",
-  verification: "Disputes over a session's work, and slashing across scopes.",
   observatory: "Service health from our own probes, and what each source said, when.",
+  verification: "Disputes over a session's work, and slashing across scopes.",
   reports: "Evidence-linked reports. Deterministic signals and analysis are kept distinct.",
-  endpoints: "RPC endpoints and network health.",
-  rpc: "Query FLOP's JSON-RPC: relayed read-only for the explorer's own endpoints, direct from your browser for any other.",
   api: "Read the indexed data: every endpoint, with live responses from this deployment.",
+  rpc: "Query FLOP's JSON-RPC: relayed read-only for the explorer's own endpoints, direct from your browser for any other.",
+  endpoints: "RPC endpoints and network health.",
   settings: "Configure the explorer and its data display.",
   account: "Balances, observed roles and activity of one account.",
 };
@@ -320,14 +326,16 @@ export default function App() {
           </div>
 
           {page === "overview" && <Overview d={d} live={live} />}
+          {page === "blocks" && <Blocks live={live} />}
+          {page === "extrinsics" && <Extrinsics live={live} />}
+          {page === "events" && <Events live={live} />}
+          {page === "transfers" && <Transfers live={live} />}
           {page === "offers" && <Offers live={live} />}
           {page === "miners" && <Miners live={live} />}
           {page === "models" && <Models live={live} />}
           {page === "sessions" && <Sessions live={live} />}
           {page === "settlements" && <Settlements live={live} />}
-          {page === "blocks" && <Blocks live={live} />}
-          {page === "extrinsics" && <Extrinsics live={live} />}
-          {page === "events" && <Events live={live} />}
+          {page === "accounts" && <Accounts live={live} />}
           {page === "account" && route.segments[1] ? <Account address={route.segments[1]} live={live} /> : null}
           {page === "validators" && <Validators live={live} />}
           {page === "agents" && <Agents live={live} />}
