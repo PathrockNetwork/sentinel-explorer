@@ -1,4 +1,4 @@
-/** Shared icon set and decorative page artwork. */
+/** Shared explorer icons. */
 const paths = {
   clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
   file: "M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6",
@@ -33,50 +33,6 @@ export function ExplorerIcon({ name, className = "" }: { name: ExplorerIconName;
   return <svg className={`ov-icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }
 
-/** Decorative vector horizon; the chart and network information remain real UI. */
-export function ExplorerHorizon() {
-  const edge = "M60 170C270 56 535-10 850-8";
-  const surface = `${edge}L850 200H60Z`;
-  return <svg className="ov-horizon" viewBox="0 0 850 170" fill="none" aria-hidden="true" focusable="false">
-    <defs>
-      <linearGradient id="ov-atmosphere" x1="90" y1="130" x2="740" y2="0" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#0250c7" stopOpacity=".1"/><stop offset=".55" stopColor="#047bff"/><stop offset=".72" stopColor="#149dff"/><stop offset=".78" stopColor="#bceeff"/><stop offset=".84" stopColor="#1375ff"/><stop offset="1" stopColor="#095cf2" stopOpacity=".2"/>
-      </linearGradient>
-      <radialGradient id="ov-surface" cx="0" cy="0" r="1" gradientTransform="translate(520 -20) rotate(89) scale(180 570)" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#074798"/><stop offset=".38" stopColor="#06245b"/><stop offset="1" stopColor="#030912" stopOpacity="0"/>
-      </radialGradient>
-      <linearGradient id="ov-horizon-fade" x1="0" y1="0" x2="0" y2="170" gradientUnits="userSpaceOnUse">
-        <stop stopColor="white"/><stop offset="1" stopColor="white" stopOpacity="0"/>
-      </linearGradient>
-      <filter id="ov-halo" x="-20%" y="-80%" width="140%" height="260%"><feGaussianBlur stdDeviation="3"/></filter>
-      <filter id="ov-clouds" x="0" y="0" width="100%" height="100%">
-        <feTurbulence type="fractalNoise" baseFrequency=".013 .15" numOctaves="3" seed="8"/>
-        <feColorMatrix type="matrix" values="0 0 0 0 .12 0 0 0 0 .36 0 0 0 0 .8 0 0 0 .2 0"/>
-      </filter>
-      <clipPath id="ov-surface-clip"><path d={surface}/></clipPath>
-      <mask id="ov-surface-mask"><rect width="850" height="170" fill="url(#ov-horizon-fade)"/></mask>
-    </defs>
-    <path d={surface} fill="url(#ov-surface)"/>
-    <g clipPath="url(#ov-surface-clip)" mask="url(#ov-surface-mask)">
-      <rect x="70" width="780" height="170" filter="url(#ov-clouds)" opacity=".3"/>
-      <path d="M205 160c146-95 308-111 532-139M290 155c139-76 270-107 453-115M400 150c80-67 193-86 289-92" stroke="#2073c1" strokeWidth=".5" opacity=".18"/>
-    </g>
-    <path d={edge} stroke="url(#ov-atmosphere)" strokeWidth="6" filter="url(#ov-halo)" opacity=".9"/>
-    <path d={edge} stroke="url(#ov-atmosphere)" strokeWidth="2"/>
-    <path d={edge} stroke="url(#ov-atmosphere)" strokeWidth=".6" transform="translate(0 -1)"/>
-  </svg>;
-}
-
-/** Sentinel wordmark: self-contained vector mark (no external artwork). */
-export function SentinelWordmark() {
-  return (
-    <span className="sentinel-wordmark" aria-label="Sentinel">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M12 2.4 20.2 7v10L12 21.6 3.8 17V7L12 2.4Z" stroke="var(--brand)" strokeWidth="1.6" strokeLinejoin="round" />
-        <circle cx="12" cy="11.2" r="3.2" stroke="var(--brand)" strokeWidth="1.6" />
-        <path d="M12 14.4v3.4" stroke="var(--brand)" strokeWidth="1.6" strokeLinecap="round" />
-      </svg>
-      <b>SENTINEL</b>
-    </span>
-  );
+export function FlopWordmark() {
+  return <img className="flop-wordmark" src="/flop-lockup-reverse.svg" width="2000" height="1000" alt="FLOP" />;
 }
