@@ -1,0 +1,210 @@
+{
+ "_source": "Public FLOP Testnet storage keys and values captured 2026-12-09T01:52:29.862Z (spec 16859209).",
+ "specVersion": 16859209,
+ "vectors": [
+  {
+   "pallet": "minerStaking",
+   "item": "miners",
+   "key": "0xdf6dc59751a8ca58ebdcde156d51fc383c8312b14d47df66cbccdda7f2601ff7000f7f27126e4cfb20a12c2359b4930f80a23a267ab0eec82f61f95dc5e6ce9268e40183882fa8f7eefdce1d8411b90f",
+   "parts": "5EyNBGpMZ2BpKiuPX5rCMgEY8bkD7LQ7mmxK7auvZQjimnSi",
+   "value": {
+    "selfStake": 0,
+    "delegatedStake": "0x00000000000007695a92c18399ece000",
+    "commissionRate": 100000000,
+    "isActive": true,
+    "totalRewardsEarned": 0,
+    "registeredAt": 995142
+   }
+  },
+  {
+   "pallet": "validators",
+   "item": "validators",
+   "key": "0x88dcde934c658227ee1dfafcd6e1690388dcde934c658227ee1dfafcd6e1690301603870bee40b6576fbb37fa5844757da58151923d2679c913760f85d58aef4762e147b9ede7c53b0fcf732a6b8292f",
+   "parts": "5GzzTkKHmSDDAsncQppUAFxjS67J9mSv9MaqzqBBPmy1inZG",
+   "value": {
+    "totalStake": "0x000000000001178557e80443e9000000",
+    "selfStake": 0,
+    "delegatedStake": "0x000000000001178557e80443e9000000",
+    "delegators": [],
+    "performanceScore": 0,
+    "epochJoined": 0,
+    "blacklisted": false,
+    "commission": 0
+   }
+  },
+  {
+   "pallet": "modelRegistry",
+   "item": "models",
+   "key": "0xf44e28338f6c2c13df9858869ef65eaac3640f626d80070f2da7a29935f3402f0389c5edcad4d1d10e0fa15768d119577cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9",
+   "parts": "0x7cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9",
+   "value": {
+    "modelHash": "0x7cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9",
+    "modelName": "0x646565707365656b2d61692f446565705365656b2d56342e312d466c6173682d31303137",
+    "version": "0x31",
+    "publisher": "5FPErjdR8izqfeiszU8YuuiDuVhb6t4qAgSLeZpUHKdNWK6t",
+    "publishedAt": 753317,
+    "modelUri": "0x6d6f64656c7061636b3a2f2f37636335653662353634643063376162373765386530646266653761396565376231636264373065623836316531663832626665643965643339383932306639",
+    "licenseHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "architecture": {
+     "transformer": null
+    },
+    "paramsBillion": 763,
+    "supportedPrecisions": [
+     "BF16"
+    ],
+    "gflopsPerToken": 33,
+    "minVramGb": 476,
+    "status": "Verified",
+    "approvedBy": [
+     "5CPrFhXr1bJsevrD87fL7eM5E15HhsTHFx9cUQ7u5XsCznAM"
+    ],
+    "supportedTeePlatforms": [],
+    "benchmarkScores": [],
+    "registeredMiners": [],
+    "onlineMinerCount": 0,
+    "avgPricePerGflop": 20000000000,
+    "avgLatencyMs": 0,
+    "p99LatencyMs": 0,
+    "taskSuccessRate": 1000000,
+    "totalTasksCompleted": 0,
+    "totalGflopsConsumed": 0,
+    "taskTypes": [
+     "TextGeneration"
+    ]
+   }
+  },
+  {
+   "pallet": "hwCalibration",
+   "item": "benchmarkBurstCaps",
+   "key": "0x539f98b909cfe8e8302962f85ef79ea25bb3ebca2f8052bb57cc401c9814665f000f7f27126e4cfb20a12c2359b4930f80a23a267ab0eec82f61f95dc5e6ce9268e40183882fa8f7eefdce1d8411b90f",
+   "parts": "5EyNBGpMZ2BpKiuPX5rCMgEY8bkD7LQ7mmxK7auvZQjimnSi",
+   "value": {
+    "capGflopsPerSec": 78457,
+    "empiricalCapGflopsPerSec": 78457,
+    "assuranceTier": "Soft",
+    "calibrationVersion": 2,
+    "acceptedAt": 1006622,
+    "verifiedJobs": 64,
+    "burstElapsedBlocks": 653,
+    "expectedGnSum": 26204736
+   }
+  },
+  {
+   "pallet": "agentIdentity",
+   "item": "agents",
+   "key": "0xb4eb3a8b7674e14f328665c68aeb3b1e0ec3e268c3abf5d87f15dde43fc56ec10003d4a6bad52b1b31c33b958bdc49ce75e943d3e5c5bcccd25089263ddb751fd8d8a7202e9e719b08e3502cdf08205a",
+   "parts": "0x75e943d3e5c5bcccd25089263ddb751fd8d8a7202e9e719b08e3502cdf08205a",
+   "value": {
+    "agentId": "0x75e943d3e5c5bcccd25089263ddb751fd8d8a7202e9e719b08e3502cdf08205a",
+    "owner": "5HSxsWRNujcjt8jyEvFtchvTy1j3QGpBM1FMj5jfwbdE4rhw",
+    "did": {
+     "method": "0x666c6f70",
+     "identifier": "0x75e943d3e5c5bcccd25089263ddb751fd8d8a7202e9e719b08e3502cdf08205a",
+     "didString": "0x6469643a666c6f703a6167656e743a307837356539e280a632303561"
+    },
+    "name": "0x616d6265722d6f782d396362656434",
+    "agentType": "Autonomous",
+    "status": "Pending",
+    "registeredAt": 103223,
+    "lastUpdated": 103594,
+    "capabilities": [
+     {
+      "textGeneration": null
+     }
+    ],
+    "reputationScore": 5000,
+    "reputationHistory": [],
+    "stakedAmount": "0x00000000000000008ac7230489e80000",
+    "endpoints": [],
+    "metadataUri": "0x697066733a2f2f666c6f706566393835626130336335623536323166393561326562646236383361343239",
+    "metadata": [],
+    "teeVerifications": [],
+    "totalTasksCompleted": 0,
+    "totalFlopVolume": 0,
+    "successRate": 1000000,
+    "verified": false,
+    "verifiedBy": null
+   }
+  },
+  {
+   "pallet": "modelRegistry",
+   "item": "modelsByTaskType",
+   "key": "0xf44e28338f6c2c13df9858869ef65eaa7e2e661667c903bbc6ce0a28872dd51c7025e075d5e2f6cde3cc051a31f0766000",
+   "parts": "TextGeneration",
+   "value": [
+    "0x2dc476dabd39fb86d216e04f3c50313a22fa9e5bfa65f8e236557c30ddfaba55",
+    "0xf2a08aee12ffc0695999ece482a09fc85dd3d6abed479ea7445533f42cc4da21",
+    "0x4f8fcb1427199f8eaeaab751b6df123366a5792d021a695223c2c78e9e2634ce",
+    "0x263622e42364eb7f21c7442027822c67cb37bb424232eff0803a0e9394e7d087",
+    "0xfea93f4f02e95c705307cd37c91aacb9e4c2916dce5d945044f79e2b3b73d6f5",
+    "0x6e77e1331380b195fda2be30243ccf9e6b6d65c991a22632e2fabc0011573c33",
+    "0xbc9c24b9111f537af7734d1cacfde96350406d1b253f205defe35bc8c05f0b1a",
+    "0xc9f15a96e6bf7ed24bc2922249e42b406a0f061b7c57dd842f2e9ca4fd405925",
+    "0x43b931f1debb5dcedbb0f985787536ffe0025cd527a56e8c87d53bd87b224335",
+    "0x272ed49f5488f15629805df7821140b3b1ad3917d6ccb008add3c65d0095dea9",
+    "0xc289e74d936240669a4645aeae9cca7fc266131cbbe89d5c2f3e933906e7303e",
+    "0x68ea6d37ba07a5725bd9ec63053ea7b3cca2a224282b816b66fd43e73696bd8e",
+    "0x7cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9",
+    "0xd1fa9165a2f43b9a87a53b1acad8dfa9b593ebd532a461e095d3a1a440db8598"
+   ]
+  },
+  {
+   "pallet": "modelRegistry",
+   "item": "measuredRoots",
+   "key": "0xf44e28338f6c2c13df9858869ef65eaadc59f5f9c841655548e99e18b8e03a1d0389c5edcad4d1d10e0fa15768d119577cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9e46963f29e4adcdd46170b8ac19aa29102",
+   "parts": [
+    "0x7cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9",
+    "BF16"
+   ],
+   "value": "0x7cc5e6b564d0c7ab77e8e0dbfe7a9ee7b1cbd70eb861e1f82bfed9ed398920f9"
+  },
+  {
+   "pallet": "minerStaking",
+   "item": "delegatorStakeMap",
+   "key": "0xdf6dc59751a8ca58ebdcde156d51fc38b3bd497c16fc32c12560975ca3863fca00285edaa30013919d3cadb874288d992218f6474f95baa5a380aac4bcddff2a980174773de43c30ab655d7cbd9cf558894d693972292a3f9925f1b3feaa504596ec908eb1de6a28779c58b88a003eb8657ab682cc224dd9434834115a47e54b",
+   "parts": [
+    "5CqQuBa8KeozHAA2CYtmnvmSZNo42cKujcQKtS6Fv7hcnth4",
+    "5FUbKBQPAK3a4H3at7UnReXij8HRkZH3ALKUFdhhDcWb1Skh"
+   ],
+   "value": {
+    "amount": "0x0000000000000000016345785d8a0000",
+    "delegatedAt": 474621,
+    "rewardsEarned": 0
+   }
+  },
+  {
+   "pallet": "computeChannel",
+   "item": "usedOfferNonces",
+   "key": "0x130ba67ef498736437f36679a246a754b8692755559d74c363c1c29405f921d700214fafe4e1101c39a31dd7657d6ec03afed1a8c14907f46b8e2402bceb0bbc804bf9aaf231c5c317e9aa6eb3ee425af4a9fa22ed5a1a843d822d767cfbd5e3062d9b5649761795",
+   "parts": [
+    "5DQ4LBVbe7p1H5gbqAhbTPbSR4hJr6iQPUzZEPWD8wcfVtYn",
+    "10743185493473307910"
+   ],
+   "value": "0x928613ac75a700a72bc1166cbd1f47f879209e14c394465ac4e8d3f77d7da93a"
+  },
+  {
+   "pallet": "minerStaking",
+   "item": "totalMiners",
+   "raw": "0xd4200000",
+   "value": 8404
+  },
+  {
+   "pallet": "modelRegistry",
+   "item": "modelCount",
+   "raw": "0x0e000000",
+   "value": 14
+  },
+  {
+   "pallet": "computeChannel",
+   "item": "totalMinerPaid",
+   "raw": "0x617815f6d505d637bc83060000000000",
+   "value": "0x00000000000683bc37d605d5f6157861"
+  },
+  {
+   "pallet": "validators",
+   "item": "currentEpoch",
+   "raw": "0x0000000000000000",
+   "value": 0
+  }
+ ]
+}
