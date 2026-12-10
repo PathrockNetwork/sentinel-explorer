@@ -314,7 +314,9 @@ export default function App() {
             <div>
               {page === "rpc" && <div className="direct-rpc-breadcrumb"><span>Home</span><b>›</b><strong>RPC Console</strong></div>}
               <span className="network-kicker">{chainName}</span>
-              {page === "models" && <span className="md-heading-icon" aria-hidden="true"><ExplorerIcon name="block"/></span>}
+              {(page === "models" || page === "sessions" || page === "settlements") && <span className="compute-heading-icon" aria-hidden="true">
+                <ExplorerIcon name={page === "models" ? "block" : page === "sessions" ? "layers" : "transfer"}/>
+              </span>}
               <h1>{TITLES[page]}<span className="heading-cursor" aria-hidden="true">_</span></h1>
               <span className="page-subtitle">{SUBTITLES[page]}</span>
             </div>

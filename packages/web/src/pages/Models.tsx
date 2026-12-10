@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { LedgerMetric } from "../components/ChainLedger";
 import { ExplorerIcon } from "../components/ExplorerBrand";
 import { flop, formatUnits } from "../lib";
+import "../components/compute-ledger.css";
 import "./models-list.css";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TimeSeriesChart } from "../components/ui";
@@ -68,24 +69,24 @@ function ModelsList({ live }: { live: boolean }) {
     Sessions <span className="md-arrow" aria-hidden="true">{ascending ? "↑" : "↓"}</span>
   </button>;
 
-  return <div className="models-list chain-ledger">
+  return <div className="models-list compute-ledger chain-ledger">
     <div className="block-metrics">
       <div title="Models currently listed in the gateway catalog"><LedgerMetric icon="block" label="Total listed models" value={int(listed)}/></div>
       <div title="Models with Verified status in the on-chain registry"><LedgerMetric icon="shield" label="Verified models" value={int(verified)}/></div>
       <div title={`Sessions opened across all indexed models in the last ${window.label}`}><LedgerMetric icon="layers" label="Total sessions" value={int(sessions)}/></div>
       <div title={`Settlement payments across all indexed models in the last ${window.label}: ${flop(paid, 18)}`}>
-        <LedgerMetric icon="database" label="Total FLOP paid" value={<>{formatUnits(paid, 18, 4)}{paid !== null && <span className="md-unit"> FLOP</span>}</>}/>
+        <LedgerMetric icon="database" label="Total FLOP paid" value={<>{formatUnits(paid, 18, 4)}{paid !== null && <span className="compute-unit"> FLOP</span>}</>}/>
       </div>
     </div>
     <section className="block-ledger" aria-labelledby="md-title">
       <header className="block-ledger-heading">
         <h2 id="md-title">Models</h2>
-        <label className="md-search">
+        <label className="compute-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
           <input type="search" aria-label="Search models by name or address" placeholder="Search models by name or address…" maxLength={128}
             spellCheck={false} value={input} onChange={event => searchModels(event.target.value)}/>
         </label>
-        <div className="md-windows" role="group" aria-label="Time window">
+        <div className="compute-windows" role="group" aria-label="Time window">
           {WINDOW_OPTIONS.map(option => <button key={option.id} aria-pressed={option.id === window.id}
             onClick={() => change("hours", option.id === "24" ? "" : option.id)}>{option.label}</button>)}
         </div>
@@ -112,7 +113,7 @@ function modelRow(model: Model, hours: WindowHours) {
       : model.registry_status ? <Status s={model.registry_status}/> : <span className="md-muted">Not registered</span>}</td>
     <td>{model.gateway_listed ? <span className="md-listed">listed</span> : <span className="md-muted">Unlisted</span>}</td>
     <td>{int(model.indexed.channels_opened)}</td><td>{int(model.indexed.channels_settled)}</td>
-    <td title={flop(model.indexed.payment_planck, 18)}>{formatUnits(model.indexed.payment_planck, 18, 4)}{model.indexed.payment_planck !== null && <span className="md-unit"> FLOP</span>}</td>
+    <td title={flop(model.indexed.payment_planck, 18)}>{formatUnits(model.indexed.payment_planck, 18, 4)}{model.indexed.payment_planck !== null && <span className="compute-unit"> FLOP</span>}</td>
     <td><a className="md-offers" href={href("offers") + "?model=" + encodeURIComponent(model.model_hash) + "&state=live"}
       aria-label={`Live offers for ${model.name}: ${int(offers.offers)} offers from ${int(offers.providers)} miners`}>
       <ExplorerIcon name="layers"/><span>{int(offers.offers)} {offers.offers === 1 ? "offer" : "offers"}</span>
