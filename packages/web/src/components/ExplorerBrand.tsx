@@ -9,6 +9,8 @@ const paths = {
   chart: "M3 21h3v-7H3zM10 21h3V9h-3zM17 21h3V4h-3zM3 8l6-5 4 2 6-4",
   network: "M8 8l8 8M16 8l-8 8M3 3h5v5H3zM16 3h5v5h-5zM3 16h5v5H3zM16 16h5v5h-5zM9 12h6",
   block: "m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M8 4l9 5",
+  bolt: "m14 2-11 13h8l-1 7 11-13h-8z",
+  expand: "M4 10V4h6M4 4l6 6M20 14v6h-6m6 0-6-6",
   layers: "m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5",
   transactions: "M9 3h12v12H9zM3 9h12v12H3z",
   database: "M21 5c0 2.2-4 4-9 4S3 7.2 3 5s4-4 9-4 9 1.8 9 4ZM3 5v14c0 2.2 4 4 9 4s9-1.8 9-4V5M3 12c0 2.2 4 4 9 4s9-1.8 9-4",

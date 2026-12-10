@@ -278,6 +278,13 @@ export const getExtrinsicSummary = (hours: number) => get<ExtrinsicSummary>(with
 export const getExtrinsicPage = (opts: { hours: number; page: number; limit: number; section?: string; method?: string; signer?: string; result?: string; anchor?: string }) =>
   get<{ total: number; page: number; anchor: string; extrinsics: (Extrinsic & { time: string | null })[] }>(withQuery("/api/v1/extrinsics/browse", opts));
 export const getExtrinsic = (ref: string) => get<{ extrinsic: Extrinsic; events: ChainEvent[] }>(`/api/v1/extrinsics/${enc(ref)}`);
+export type EventSummary = {
+  total: number; previous: number; trend: number[]; average: number | null; blocks_sampled: number;
+  unique_methods: number; sections: string[]; latest: Pick<ChainEvent, "height" | "event_index" | "section" | "method"> | null;
+};
+export const getEventSummary = (hours: number) => get<EventSummary>(withQuery("/api/v1/events/summary", { hours }));
+export const getEventPage = (opts: { hours: number; page: number; limit: number; anchor?: number; section?: string; method?: string; group?: string; signer?: string; q?: string; order?: string }) =>
+  get<{ total: number; page: number; anchor: number; events: ChainEvent[] }>(withQuery("/api/v1/events/browse", opts));
 export const getEvents = (opts: { limit?: number; before?: string; section?: string; method?: string; signer?: string } = {}) => get<{ events: ChainEvent[]; raw_window_from: number | null }>(withQuery("/api/v1/events", opts));
 export const getTransfers = (opts: { address?: string; limit?: number; before?: string } = {}) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", opts));
 export const getAccountsList = (opts: { limit?: number; offset?: number; q?: string } = {}) => get<{ accounts: { address: string; extrinsics: number; first_height: number | null; last_height: number | null; miner: boolean }[]; total: number; limit: number; offset: number; window_from: number | null; note: string }>(withQuery("/api/v1/accounts", opts));
