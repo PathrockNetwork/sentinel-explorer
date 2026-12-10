@@ -6,19 +6,24 @@
  * and turns run off-chain and are not shown.
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
+import { ComputeAmount, ComputeMetric, setComputeFilter } from "../components/ComputeLedger";
+import "./session-activity.css";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, DetailHeader, Evidence, EventKind, Flop, Hash, Json, Kv, ModelRef, Note, Status, Tabs, Tile, When, YesNo, th, thNum, td, tdMono, tdNum, inputStyle, tileGrid } from "../components/pieces";
-import { getChannel, getChannels, type Channel, type ChannelDetail, type ChannelList } from "../api";
-import { useState } from "react";
+import { Addr, DetailHeader, Evidence, EventKind, Flop, Hash, Json, Kv, ModelRef, Note, Status, When, YesNo, th, thNum, td, tdMono, tdNum } from "../components/pieces";
+import { getChannel, getChannels, type ChannelDetail } from "../api";
+import { useEffect, useState } from "react";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
 import { href, useRoute } from "../useRoute";
-import { int } from "../format";
+import { bigCount, int } from "../format";
 
 const STATUS_OPTIONS = [
-  { id: "all", label: "All" }, { id: "open", label: "Open" }, { id: "pending_ack", label: "Awaiting ack" }, { id: "settled", label: "Settled" },
-  { id: "refunded", label: "Refunded" }, { id: "disputed", label: "Disputed" }, { id: "voided", label: "Voided" },
+  { id: "all", label: "All" }, { id: "open", label: "Open" }, { id: "pending_ack", label: "Awaiting ack" }, { id: "settled", label: "Settled (standard)" },
+  { id: "settlement_posted", label: "Settlement posted" }, { id: "certificate_settled", label: "Certificate settled" },
+  { id: "forward_settled", label: "Forward settled" }, { id: "fraud_upheld", label: "Fraud upheld" }, { id: "refunded", label: "Refunded" }, { id: "disputed", label: "Disputed" }, { id: "voided", label: "Voided" },
 ] as const;
+
+const OPEN_METHOD_LABELS: Record<string, string> = { force: "Force-open", offer: "Signed offer", direct: "Direct open", forward: "Forward contract" };
 
 const KIND_LABEL: Record<string, string> = {
   payment: "Payment to miner", burn: "Burned", refund: "Refund to payer", slash: "Slashed", damages: "Buyer damages", bounty: "Backup bounty",
@@ -34,66 +39,63 @@ export function Sessions({ live }: { live: boolean }) {
 }
 
 function SessionsList({ live }: { live: boolean }) {
-  const route = useRoute();
-  const status = route.query.get("status") ?? "all";
-  const provider = route.query.get("provider") ?? undefined;
-  const payer = route.query.get("payer") ?? undefined;
-  const model = route.query.get("model") ?? undefined;
-  const setQuery = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(route.query);
-    for (const [k, v] of Object.entries(patch)) if (v === null || v === "") next.delete(k); else next.set(k, v);
-    const s = next.toString();
-    window.location.hash = `#/sessions${s ? `?${s}` : ""}`;
-  };
-  const [draft, setDraft] = useState("");
-  const page = useLive(() => getChannels({ limit: 25, status: status === "all" ? undefined : status, provider, payer, model }), [status, provider, payer, model], live, 5_000, `sessions:${status}:${provider}:${payer}:${model}`);
-  const d: ChannelList | null = page.data;
-  const counts = d?.counts_24h ?? {};
-  const open = (counts.open ?? 0) + (counts.pending_ack ?? 0) + (counts.disputed ?? 0) + (counts.settlement_posted ?? 0);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={tileGrid}>
-        <Tile label="Opened · 24h" value={int(Object.values(counts).reduce((n, v) => n + v, 0))} definition="channels_opened@1" hint="sessions first seen in the window" />
-        <Tile label="Still open" value={int(open)} hint="open, awaiting ack, disputed or awaiting finality" />
-        <Tile label="Settled · 24h" value={int(counts.settled ?? 0)} definition="channels_settled@1" />
-        <Tile label="Refunded · 24h" value={int(counts.refunded ?? 0)} definition="channels_refunded@1" hint="timeout or force-open expiry" />
-      </div>
-      <Section
-        title="Sessions"
-        aside={
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }}>
-            <input style={{ ...inputStyle, width: 230 }} placeholder="Filter by paying key" value={draft} aria-label="Filter by paying key"
-              onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setQuery({ payer: draft.trim() }); }} />
-            <Tabs value={status} onChange={(v) => setQuery({ status: v === "all" ? null : v })} options={STATUS_OPTIONS.map((o) => ({ ...o }))} />
-          </div>
-        }
-      >
-        {page.error ? (
-          <EmptyState title="Sessions unavailable" text={page.error} />
-        ) : d && d.channels.length === 0 ? (
-          <EmptyState title="No sessions match" text="No indexed channel matches these filters." />
-        ) : (
-          <ResponsiveTable primaryColumn={0}>
-            <thead><tr><th style={th}>Session</th><th style={th}>Paying key</th><th style={th}>Miner</th><th style={th}>Model</th><th style={th}>Opened</th><th style={th}>Status</th><th style={thNum}>Escrow</th></tr></thead>
-            <tbody>
-              {d?.channels.map((c: Channel) => (
-                <tr key={c.channel_id}>
-                  <td style={tdMono}><Hash value={c.channel_id} to={href("sessions", c.channel_id)} head={8} tail={6} /></td>
-                  <td style={td}><Addr address={c.payer} /></td>
-                  <td style={td}><Addr address={c.provider} to={href("miners", c.provider)} /></td>
-                  <td style={td}><ModelRef hash={c.model_hash} /></td>
-                  <td style={tdMono}><a href={href("blocks", c.opened_height)} style={{ color: "var(--tx)", textDecoration: "none" }}>{int(c.opened_height)}</a></td>
-                  <td style={td}><Status s={c.status} />{c.open_method === "force" && <span style={{ color: "var(--tx3)", font: `400 12px/1 sans-serif`, marginLeft: 6 }}>force-open</span>}</td>
-                  <td style={tdNum}><Flop planck={c.escrow_planck} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </ResponsiveTable>
-        )}
-        <div style={{ padding: "12px 16px 16px" }}><Note>{d?.note}</Note></div>
-      </Section>
+  const { query } = useRoute();
+  const status = query.get("status") || "all";
+  const provider = query.get("provider") || undefined;
+  const payer = query.get("payer") || undefined;
+  const model = query.get("model") || undefined;
+  const [draft, setDraft] = useState(payer ?? "");
+  useEffect(() => setDraft(payer ?? ""), [payer]);
+  const feed = useLive(() => getChannels({ limit: 25, status: status === "all" ? undefined : status, provider, payer, model }),
+    [status, provider, payer, model], live, 10_000, `sessions:${status}:${provider}:${payer}:${model}`);
+  const filters = [["payer", "Paying key", payer], ["provider", "Miner", provider], ["model", "Model", model]] as const;
+  const data = feed.data;
+  const counts = data?.counts_24h;
+  const open = counts && (counts.open ?? 0) + (counts.pending_ack ?? 0) + (counts.disputed ?? 0) + (counts.settlement_posted ?? 0);
+  const settled = counts && (counts.settled ?? 0) + (counts.certificate_settled ?? 0) + (counts.forward_settled ?? 0);
+  return <div className="sessions-list compute-ledger chain-ledger">
+    <div className="block-metrics" role="group" aria-label="Current status of matching sessions opened in the past 24 hours">
+      <ComputeMetric icon="layers" label="Opened · 24h" value={int(counts && Object.values(counts).reduce((sum, n) => sum + n, 0))} note="Matching sessions opened" definition="channels_opened@1"/>
+      <ComputeMetric icon="clock" label="Still open" value={int(open)} note="Of those opened in 24h" title="Includes open, awaiting acknowledgement, disputed and settlement-posted sessions."/>
+      <ComputeMetric icon="successCircle" label="Now settled" value={int(settled)} note="Of those opened in 24h" title="Includes standard, certificate and forward settlements."/>
+      <ComputeMetric icon="back" label="Now refunded" value={int(counts && (counts.refunded ?? 0))} note="Of those opened in 24h"/>
     </div>
-  );
+    <section className="block-ledger" aria-labelledby="sessions-title">
+      <header className="block-ledger-heading">
+        <h2 id="sessions-title">Latest sessions</h2>
+        <form className="compute-search" onSubmit={event => { event.preventDefault(); setComputeFilter("sessions", "payer", draft.trim()); }}>
+          <input type="search" aria-label="Filter by paying key" placeholder="Filter by paying key…" spellCheck={false} value={draft}
+            onChange={event => { setDraft(event.target.value); if (!event.target.value && payer) setComputeFilter("sessions", "payer", ""); }}/>
+          <button type="submit" aria-label="Apply paying key filter">Filter</button>
+        </form>
+        <label className="compute-filter">Status <select value={status} onChange={event => setComputeFilter("sessions", "status", event.target.value === "all" ? "" : event.target.value)}>
+          {STATUS_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.id === "all" ? "All statuses" : option.label}</option>)}
+          {!STATUS_OPTIONS.some(option => option.id === status) && <option value={status}>{status}</option>}
+        </select></label>
+      </header>
+      {(payer || provider || model) && <div className="compute-context">{filters.map(([key, label, value]) =>
+        value && <button key={key} title={value} aria-label={`Remove ${label} filter`} onClick={() => setComputeFilter("sessions", key, "")}>
+          {label} {value.slice(0,8)}…{value.slice(-6)} ×
+        </button>)}</div>}
+      <ResponsiveTable aria-label="Latest sessions" className="activity-table block-ledger-table">
+        <thead><tr><th>Session</th><th>Paying key</th><th>Miner</th><th>Model</th><th>Opened</th><th>Status</th><th>Escrow</th></tr></thead>
+        <tbody>{data?.channels.map(channel => <tr key={channel.channel_id}>
+          <td><Hash value={channel.channel_id} to={href("sessions",channel.channel_id)} head={8} tail={6}/>
+            {channel.open_method && <small className="activity-sub">{OPEN_METHOD_LABELS[channel.open_method] ?? channel.open_method}</small>}</td>
+          <td><Addr address={channel.payer} head={6} tail={5}/></td>
+          <td><Addr address={channel.provider} to={href("miners",channel.provider)} head={6} tail={5}/></td>
+          <td>{channel.model_hash ? <Hash value={channel.model_hash} to={href("models",channel.model_hash)} head={6} tail={5}/> : "Unattributed"}
+            {channel.precision && <small className="activity-sub">{channel.precision}</small>}</td>
+          <td>{channel.opened_height !== null ? <a className="block-height" href={href("blocks",channel.opened_height)} title={channel.opened_at ?? undefined}>{int(channel.opened_height)}</a> : "—"}</td>
+          <td><Status s={channel.status}/></td>
+          <td><ComputeAmount planck={channel.escrow_planck}/></td>
+        </tr>)}</tbody>
+      </ResponsiveTable>
+      {feed.error ? <p className="block-message" role="alert">Could not load sessions. {feed.error} <button onClick={feed.refresh}>Retry</button></p>
+        : !data?.channels.length && <p className="block-message" role="status">{data ? "No indexed sessions match these filters." : "Loading sessions…"}</p>}
+      <p className="activity-note">Latest 25 matching sessions by opening block. Escrow is the amount locked at opening.</p>
+    </section>
+  </div>;
 }
 
 function SessionDetail({ channelId }: { channelId: string }) {
@@ -106,14 +108,15 @@ function SessionDetail({ channelId }: { channelId: string }) {
   const sums = d.settlement_sums_planck;
   const isForce = c.open_method === "force";
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="session-detail chain-ledger compute-ledger">
       <DetailHeader back={{ to: href("sessions"), label: "Back to sessions" }} title="Session" id={c.channel_id}><Status s={c.status} /></DetailHeader>
-      <div style={tileGrid}>
-        <Tile label="Escrow" value={<Flop planck={c.escrow_planck} />} definition="escrow_locked@1" hint={c.status && ["open", "pending_ack", "disputed", "settlement_posted"].includes(c.status) ? "still locked — not spend" : "was locked for this session"} />
-        <Tile label="Paid to miner" value={<Flop planck={sums.payment ?? "0"} />} definition="compute_revenue@1" hint="the only figure that is compute revenue" />
-        <Tile label="Refunded" value={<Flop planck={sums.refund ?? "0"} />} definition="refunded@1" hint={c.refund_reason ? `reason: ${c.refund_reason.replaceAll("_", " ")}` : undefined} />
-        <Tile label="Fees accounted" value={<Flop planck={((BigInt(sums.audit_fee_paid ?? "0") + BigInt(sums.audit_fee_earmarked ?? "0") + BigInt(sums.validator_fee_accrued ?? "0")).toString())} />} hint="audit and validator fees — accrued or paid, not revenue" />
-        <Tile label="Verified work" value={`${int(c.aggregate_gn ?? "0")} Gₙ`} definition="work_gn@1" hint="as reported at settlement" />
+      <div className="block-metrics">
+        <ComputeMetric icon="database" label="Escrow" value={<ComputeAmount planck={c.escrow_planck}/>} definition="escrow_locked@1"
+          note={c.status && ["open", "pending_ack", "disputed", "settlement_posted"].includes(c.status) ? "Still locked" : "Locked at opening"}/>
+        <ComputeMetric icon="transfer" label="Paid to miner" value={<ComputeAmount planck={sums.payment ?? "0"}/>} definition="compute_revenue@1" note="Compute revenue"/>
+        <ComputeMetric icon="back" label="Refunded" value={<ComputeAmount planck={sums.refund ?? "0"}/>} definition="refunded@1" note={c.refund_reason?.replaceAll("_", " ") ?? "Returned to payer"}/>
+        <ComputeMetric icon="file" label="Fees accounted" value={<ComputeAmount planck={(BigInt(sums.audit_fee_paid ?? "0") + BigInt(sums.audit_fee_earmarked ?? "0") + BigInt(sums.validator_fee_accrued ?? "0")).toString()}/>} note="Audit and validator fees"/>
+        <ComputeMetric icon="cpu" label="Verified work" value={c.aggregate_gn === null ? "—" : `${bigCount(c.aggregate_gn)} Gₙ`} definition="work_gn@1" note="Reported at settlement"/>
       </div>
       <Section title="Parties and terms">
         <Kv items={[
@@ -121,7 +124,7 @@ function SessionDetail({ channelId }: { channelId: string }) {
           { k: "Miner", v: <Addr address={c.provider} to={href("miners", c.provider)} /> },
           { k: "Model", v: <><ModelRef hash={c.model_hash} name={d.model?.registry_name ?? d.model?.gateway_id} />{c.precision ? <span style={{ color: "var(--tx3)", fontFamily: "inherit" }}> · {c.precision}</span> : null}</> },
           { k: "Opened by", v: c.open_method === "offer" ? "a signed offer (miner consented)" : isForce ? "force-open (awaiting the miner's acknowledgement)" : c.open_method === "forward" ? "a forward contract" : "a direct open" },
-          { k: "Opened", v: <><a href={href("blocks", c.opened_height)} style={{ color: "var(--tx)", textDecoration: "none" }}>block {int(c.opened_height)}</a> · <When iso={c.opened_at} /></> },
+          { k: "Opened", v: c.opened_height === null ? "—" : <><a href={href("blocks", c.opened_height)} style={{ color: "var(--tx)", textDecoration: "none" }}>block {int(c.opened_height)}</a> · <When iso={c.opened_at} /></> },
           { k: "Closed", v: c.closed_height !== null ? <><a href={href("blocks", c.closed_height)} style={{ color: "var(--tx)", textDecoration: "none" }}>block {int(c.closed_height)}</a> · {c.settlement_kind?.replaceAll("_", " ")}</> : "not yet" },
           { k: "Max turns", v: int(c.max_turns) },
           { k: "Max duration", v: c.max_duration_blocks === null ? "—" : `${int(c.max_duration_blocks)} blocks` },
@@ -156,7 +159,7 @@ function SessionDetail({ channelId }: { channelId: string }) {
         <div style={{ padding: "12px 16px 16px" }}><Note label="How to read this:">{d.evidence_note}</Note></div>
       </Section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div className="session-detail-columns">
         <Section title="Value movements">
           {d.settlements.length === 0 ? (
             <EmptyState title="No value movement recorded" text="Escrow was locked at opening; no settlement, refund or fee has been recorded yet." dashed />

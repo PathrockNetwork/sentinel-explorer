@@ -1,72 +1,81 @@
-/**
- * Settlements: every value movement with its meaning, kept apart. Only
- * "payment to miner" is compute revenue; refunds return the payer's own
- * funds, burns and slashes destroy value, and fees are accounted, not revenue.
- */
+import { ComputeAmount, ComputeMetric, setComputeFilter } from "../components/ComputeLedger";
+import { ExplorerIcon, type ExplorerIconName } from "../components/ExplorerBrand";
 import { ResponsiveTable } from "../components/ResponsiveTable";
-import { EmptyState, Section } from "../components/ui";
-import { Addr, Flop, Hash, Note, Tabs, Tile, th, thNum, td, tdMono, tdNum, tileGrid } from "../components/pieces";
-import { getSettlements, type SettlementList } from "../api";
+import { Addr, Hash, WINDOW_OPTIONS } from "../components/pieces";
+import { getSettlements } from "../api";
+import { int, windowLabel } from "../format";
 import { useLive } from "../useLive";
 import { href, useRoute } from "../useRoute";
-import { compactFlop, int, windowLabel } from "../format";
+import "./session-activity.css";
 
-const ORDER = ["payment", "refund", "burn", "slash", "damages", "bounty", "bond_release", "forward_claim", "audit_fee_paid", "audit_fee_earmarked", "validator_fee_accrued"];
+const headlineKinds = [
+  ["payment", "Payment to miner", "database", "compute_revenue"],
+  ["refund", "Refund to payer", "back", "refunded"],
+  ["burn", "Burned", "bolt", "burned"],
+  ["slash", "Slashed", "shield", "slashed"],
+] as const satisfies readonly (readonly [string, string, ExplorerIconName, string])[];
+
+function recordCount(count: number) {
+  return int(count) + (count === 1 ? " record" : " records");
+}
 
 export function Settlements({ live }: { live: boolean }) {
-  const route = useRoute();
-  const kind = route.query.get("kind") ?? "all";
-  const hours = Number(route.query.get("hours") ?? 24);
-  const setQuery = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(route.query);
-    for (const [k, v] of Object.entries(patch)) if (v === null || v === "" || v === "all") next.delete(k); else next.set(k, v);
-    const s = next.toString();
-    window.location.hash = `#/settlements${s ? `?${s}` : ""}`;
-  };
-  const page = useLive(() => getSettlements({ limit: 25, kind: kind === "all" ? undefined : kind, hours }), [kind, hours], live, 5_000, `settlements:${kind}:${hours}`);
-  const d: SettlementList | null = page.data;
-  const sums = d?.sums ?? {};
-  const ordered = ORDER.filter((k) => sums[k]).map((k) => [k, sums[k]!] as const);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={tileGrid}>
-        {ordered.map(([k, s]) => (
-          <Tile key={k} label={s.label} value={compactFlop(s.planck)} hint={`${int(s.records)} records · ${windowLabel(d!.sums_window_hours)}${s.revenue ? " · the only compute revenue" : ""}`} definition={s.revenue ? "compute_revenue@1" : k === "refund" ? "refunded@1" : k === "burn" ? "burned@1" : k === "slash" ? "slashed@1" : undefined} />
-        ))}
-      </div>
-      <Section title="Value movements" aside={<Tabs value={kind} onChange={(v) => setQuery({ kind: v })} options={[{ id: "all", label: "All kinds" }, ...ordered.map(([k, s]) => ({ id: k, label: s.label }))]} />}>
-        {ordered.length === 0 && page.data ? (
-          <EmptyState title="No value movements in the window" text="No settlement, refund, burn or slash has been recorded in the window." dashed />
-        ) : page.error ? (
-          <EmptyState title="Settlements unavailable" text={page.error} />
-        ) : d && d.settlements.length === 0 ? (
-          <EmptyState title="No movements match" text="No recorded value movement of this kind in the indexed range." />
-        ) : (
-          <ResponsiveTable primaryColumn={0}>
-            <thead><tr><th style={th}>Kind</th><th style={th}>Session</th><th style={th}>Miner</th><th style={thNum}>Amount</th><th style={th}>Block</th></tr></thead>
-            <tbody>
-              {d?.settlements.map((s) => (
-                <tr key={s.id}>
-                  <td style={td}><span className={`chip ${s.kind === "payment" ? "chip-ok" : s.kind === "slash" ? "chip-bad" : "chip-muted"}`} title={`${s.method}.${s.field}`}>{d.kinds[s.kind]?.label ?? s.kind}</span></td>
-                  <td style={tdMono}>{s.channel_id ? <Hash value={s.channel_id} to={href("sessions", s.channel_id)} head={8} tail={6} /> : <span style={{ color: "var(--tx3)" }}>no channel</span>}</td>
-                  <td style={td}><Addr address={s.provider} to={s.provider ? href("miners", s.provider) : undefined} /></td>
-                  <td style={tdNum}><Flop planck={s.amount_planck} /></td>
-                  <td style={tdMono}><a href={href("blocks", s.height)} style={{ color: "var(--tx)", textDecoration: "none" }}>{int(s.height)}</a></td>
-                </tr>
-              ))}
-            </tbody>
-          </ResponsiveTable>
-        )}
-        <div style={{ padding: "12px 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
-          <Note label="Kept apart on purpose:">compute revenue sums only settlement payments to miners ({compactFlop(sums.payment?.planck ?? "0")} in the last {windowLabel(d?.sums_window_hours ?? 24)}). Escrow is locked value, refunds ({compactFlop(sums.refund?.planck ?? "0")}) return the payer's own funds, and burns, slashes, fees and rewards are reported separately.</Note>
-          <details style={{ font: `400 13px/1.5 sans-serif`, color: "var(--tx3)" }}>
-            <summary style={{ cursor: "pointer", color: "var(--brand)" }}>What every kind means</summary>
-            <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 16px", margin: "10px 0 0" }}>
-              {Object.entries(d?.kinds ?? {}).map(([k, v]) => <span key={k} style={{ display: "contents" }}><dt style={{ color: "var(--tx2)", fontWeight: 600 }}>{v.label}{v.revenue ? " (revenue)" : ""}</dt><dd style={{ margin: 0 }}>{v.note}</dd></span>)}
-            </dl>
-          </details>
+  const { query } = useRoute();
+  const kind = query.get("kind") || "all";
+  const rawHours = Number(query.get("hours") ?? 24);
+  const hours = Number.isInteger(rawHours) && rawHours >= 1 && rawHours <= 720 ? rawHours : 24;
+  const feed = useLive(() => getSettlements({ limit: 25, kind: kind === "all" ? undefined : kind, hours }), [kind, hours],
+    live, 30_000, `settlements:${kind}:${hours}`);
+  const data = feed.data;
+  const range = windowLabel(data?.sums_window_hours ?? hours);
+  const extra = Object.entries(data?.sums ?? {}).filter(([key]) => !headlineKinds.some(([headline]) => headline === key));
+  return <div className="settlements-list compute-ledger chain-ledger">
+    <section className="movement-summary" aria-labelledby="movement-summary-title">
+      <header><h2 id="movement-summary-title">Movement totals</h2>
+        <div className="compute-windows" role="group" aria-label="Summary window">
+          {WINDOW_OPTIONS.map(option => <button key={option.id} aria-pressed={Number(option.id) === hours}
+            onClick={() => setComputeFilter("settlements", "hours", option.id === "24" ? "" : option.id)}>{option.label}</button>)}
+          {!WINDOW_OPTIONS.some(option => Number(option.id) === hours) && <button aria-pressed="true" onClick={() => setComputeFilter("settlements", "hours", "")}>{range} ×</button>}
         </div>
-      </Section>
-    </div>
-  );
+      </header>
+      <div className="block-metrics">
+        {headlineKinds.map(([key,label,icon,definition]) => {
+          const sum = data?.sums[key];
+          return <ComputeMetric key={key} icon={icon} label={data?.kinds[key]?.label ?? label} definition={data?.definitions[definition]}
+            value={<ComputeAmount planck={data ? sum?.planck ?? "0" : null}/>}
+            note={data ? `${recordCount(sum?.records ?? 0)} · ${range}` : undefined}/>;
+        })}
+      </div>
+      {extra.length > 0 && <dl className="other-movements">{extra.map(([key,sum]) => <div key={key} title={data?.kinds[key]?.note}>
+        <dt>{sum.label}</dt><dd><ComputeAmount planck={sum.planck}/><small>{recordCount(sum.records)} · {range}</small></dd>
+      </div>)}</dl>}
+    </section>
+    <section className="block-ledger" aria-labelledby="movements-title">
+      <header className="block-ledger-heading"><h2 id="movements-title">Latest value movements</h2>
+        <label className="compute-filter">Kind <select value={kind} onChange={event => setComputeFilter("settlements","kind",event.target.value === "all" ? "" : event.target.value)}>
+          <option value="all">All kinds</option>
+          {kind !== "all" && !data?.kinds[kind] && <option value={kind}>{kind.replaceAll("_"," ")}</option>}
+          {Object.entries(data?.kinds ?? {}).map(([key,info]) => <option key={key} value={key}>{info.label}</option>)}
+        </select></label>
+      </header>
+      <ResponsiveTable aria-label="Latest value movements" className="activity-table block-ledger-table">
+        <thead><tr><th>Kind</th><th>Session</th><th>Miner / counterparty</th><th>Event field</th><th>Block / event</th><th>Amount</th></tr></thead>
+        <tbody>{data?.settlements.map(row => <tr key={row.id}>
+          <td><span className={`chip ${data.kinds[row.kind]?.revenue ? "chip-ok" : row.kind === "slash" ? "chip-bad" : row.kind === "refund" ? "chip-brand" : "chip-muted"}`}>{data.kinds[row.kind]?.label ?? row.kind}</span></td>
+          <td>{row.channel_id ? <Hash value={row.channel_id} to={href("sessions",row.channel_id)} head={8} tail={6}/> : "No channel"}</td>
+          <td>{row.provider && <Addr address={row.provider} to={href("miners",row.provider)} head={7} tail={5}/>}
+            {row.counterparty && <div><small className="activity-sub">Counterparty</small><Addr address={row.counterparty} head={7} tail={5}/></div>}{!row.provider && !row.counterparty && "—"}</td>
+          <td>{row.method}<small className="activity-sub">{row.field}</small></td>
+          <td><a className="block-height" href={href("blocks",row.height)} title={row.time ?? undefined}><ExplorerIcon name="block"/>{int(row.height)}</a><small className="activity-sub">Event #{row.event_index}</small></td>
+          <td><ComputeAmount planck={row.amount_planck}/></td>
+        </tr>)}</tbody>
+      </ResponsiveTable>
+      {feed.error ? <p className="block-message" role="alert">Could not load settlements. {feed.error} <button onClick={feed.refresh}>Retry</button></p>
+        : !data?.settlements.length && <p className="block-message" role="status">{data ? "No indexed movements match this kind." : "Loading value movements…"}</p>}
+      <p className="activity-note">Latest 25 matching movements across the indexed history. Compute revenue counts payments to miners.</p>
+      {data && <details className="movement-kinds"><summary>What every kind means</summary><dl>
+        {Object.entries(data.kinds).map(([key,info]) => <div key={key}><dt>{info.label}{info.revenue && " (revenue)"}</dt><dd>{info.note}</dd></div>)}
+      </dl></details>}
+    </section>
+  </div>;
 }
