@@ -306,13 +306,11 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
        order by opened_height desc nulls last, channel_id desc limit $${values.length}`,
       values,
     );
-    const r = await heightRange(pool, 24);
-    const counts = r
-      ? (await q(
-          `select status, count(*)::int as n from compute_channels where ${filter.where} and opened_height > $${filter.values.length + 1} group by 1`,
-          [...filter.values, r.lo],
-        )).rows
-      : [];
+    const counts = (await q(
+      `select status, count(*)::int as n from compute_channels where ${filter.where}
+       and opened_height >= (select min(height) from blocks where time >= now() - interval '24 hours') group by status`,
+      filter.values,
+    )).rows;
     return {
       channels: rows.map(channelJson),
       counts_24h: Object.fromEntries(counts.map((c: Row) => [c.status, Number(c.n)])),
