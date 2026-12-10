@@ -1,0 +1,5 @@
+.account-search { display: flex; align-items: center; gap: 6px; max-width: 100%; }
+.account-search input { width: min(265px,55vw); }
+.account-search button,.account-notice button { padding: 6px 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel2); color: var(--tx); font: inherit; cursor: pointer; }
+.account-search button:hover,.account-notice button:hover { border-color: var(--brand); }
+.account-notice { margin: 0; padding: 12px 16px; color: var(--tx2); font: 500 13px/1.5 'Inter Variable',sans-serif; }

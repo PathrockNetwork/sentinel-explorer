@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 /** Public snapshots only. Live method reads, health, version and search bypass this cache. */
 const TTL: Record<string, number> = {
   // Snapshot reads: brief, since pages poll.
+  "/api/v1/accounts": 60_000,
   "/api/v1/stats": 2_000,
   "/api/v1/series": 5_000,
   "/api/v1/compute/overview": 5_000,

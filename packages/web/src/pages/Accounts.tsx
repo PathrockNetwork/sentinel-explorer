@@ -3,10 +3,11 @@
  * A key may be a delegated session key or a one-off key — this directory is
  * not a count of agents or users.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
 import { Addr, Note, Status, th, thNum, td, tdMono, tdNum } from "../components/pieces";
+import "./accounts.css";
 import { getAccountsList } from "../api";
 import { useLive } from "../useLive";
 import { href, useRoute } from "../useRoute";
@@ -18,27 +19,29 @@ export function Accounts({ live }: { live: boolean }) {
   const route = useRoute();
   const [draft, setDraft] = useState(route.query.get("q") ?? "");
   const q = route.query.get("q") ?? undefined;
+  useEffect(() => setDraft(q ?? ""), [q]);
   const setQuery = (value: string) => {
     const v = value.trim();
     window.location.hash = href("accounts") + (PREFIX.test(v) ? `?q=${encodeURIComponent(v)}` : "");
   };
-  const load = useMemo(() => () => getAccountsList({ limit: 25, q }), [q]);
-  const page = useLive(load, [q], live, 10_000, `accounts:${q ?? ""}`);
+  const page = useLive(() => getAccountsList({ limit: 25, q }), [q], live, 60_000, `accounts:${q ?? ""}`);
   const d = page.data;
   const rows = d?.accounts ?? [];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <input
-          aria-label="Search by SS58 address prefix" placeholder="Search by SS58 address prefix…" value={draft} spellCheck={false}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") setQuery(draft); }}
-          style={{ height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--tx)", font: "400 13px/1 ui-monospace, monospace", minWidth: 280 }}
-        />
+        <form className="account-search" onSubmit={event => { event.preventDefault(); setQuery(draft); }}>
+          <input type="search" pattern="5[1-9A-HJ-NP-Za-km-z]{1,47}" title="Enter at least two characters of a FLOP SS58 address, starting with 5."
+            aria-label="Search by SS58 address prefix" placeholder="Search by SS58 address prefix…" value={draft} spellCheck={false}
+            onChange={(e) => { setDraft(e.target.value); if (q && !e.target.value) setQuery(""); }}
+            style={{ height: 34, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--tx)", font: "400 13px/1 ui-monospace, monospace", minWidth: 0 }}
+          />
+          <button type="submit">Search</button>
+        </form>
         {q && (
           <span style={{ display: "flex", alignItems: "center", gap: 8, font: "400 13px/1 sans-serif", color: "var(--tx2)" }}>
-            prefix <span style={{ font: "500 13px/1 ui-monospace, monospace", color: "var(--brand)" }}>{q}…</span>
+            prefix <span title={q} style={{ font: "500 13px/1 ui-monospace, monospace", color: "var(--brand)" }}>{q.length > 18 ? q.slice(0, 10) + "…" + q.slice(-6) : q + "…"}</span>
             <a href={href("accounts")} style={{ color: "var(--tx3)", textDecoration: "none" }}>clear</a>
           </span>
         )}
@@ -48,7 +51,9 @@ export function Accounts({ live }: { live: boolean }) {
       </div>
       <Section title="Accounts" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>busiest first · raw window</span>}>
         {page.error ? (
-          <EmptyState title="Accounts unavailable" text={page.error} />
+          <div className="account-notice" role="alert">Accounts unavailable. {page.error} <button onClick={page.refresh}>Retry</button></div>
+        ) : !d ? (
+          <p className="account-notice" role="status">Loading signing accounts…</p>
         ) : d && rows.length === 0 ? (
           <EmptyState title="No accounts match" text={q ? "No signing key with this prefix was observed in the raw window." : "The indexer is starting."} />
         ) : (

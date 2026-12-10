@@ -272,34 +272,27 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const lim = limitOf({ limit }, 25);
     const off = Math.min(100_000, Math.max(0, Number(offset) || 0));
     if (prefix !== undefined && !/^5[1-9A-HJ-NP-Za-km-z]{1,47}$/.test(prefix)) return bad(reply, "q must be an SS58 address prefix");
-    const total = (await q(
-      `select count(distinct signer)::int as n from extrinsics where is_signed and signer is not null ${prefix ? "and signer like $1" : ""}`,
-      prefix ? [prefix + "%"] : [],
-    )).rows[0]?.n ?? 0;
-    const values: unknown[] = [];
-    let signerCond = "signer is not null";
-    if (prefix) {
-      values.push(prefix + "%");
-      signerCond += ` and signer like $${values.length}`;
-    }
-    values.push(lim, off);
+    const values: unknown[] = prefix ? [prefix + "%", lim, off] : [lim, off];
     const { rows } = await q(
-      `select e.address, e.extrinsics, e.first_height, e.last_height,
-              exists (select 1 from providers p where p.address = e.address) as miner
-       from (
+      `with signers as materialized (
          select signer as address, count(*)::int as extrinsics, min(height) as first_height, max(height) as last_height
-         from extrinsics where is_signed and ${signerCond} group by signer
-       ) e
-       order by e.extrinsics desc, e.last_height desc
-       limit $${values.length - 1} offset $${values.length}`,
+         from extrinsics where is_signed and signer is not null ${prefix ? "and signer like $1" : ""}
+         group by signer
+       ), page as (
+         select * from signers order by extrinsics desc, last_height desc, address
+         limit $${values.length - 1} offset $${values.length}
+       )
+       select total, page.*, exists(select 1 from providers p where p.address = page.address) as miner
+       from (select count(*)::int as total from signers) counts left join page on true
+       order by page.extrinsics desc, page.last_height desc, page.address`,
       values,
     );
     return {
-      accounts: rows.map((r) => ({
+      accounts: rows.filter(r => r.address !== null).map((r) => ({
         address: r.address, extrinsics: Number(r.extrinsics), first_height: num(r.first_height), last_height: num(r.last_height),
         miner: r.miner === true,
       })),
-      total: Number(total), limit: lim, offset: off, window_from: await rawWindowStart(pool),
+      total: rows[0]?.total ?? 0, limit: lim, offset: off, window_from: await rawWindowStart(pool),
       note: "Signing keys observed in the raw window. A key may be a delegated session key or a one-off key: this directory is not a count of agents or users.",
     };
   });
