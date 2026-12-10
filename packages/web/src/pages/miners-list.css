@@ -1,0 +1,70 @@
+.miners-list .block-metrics { grid-template-columns: minmax(0,1.08fr) minmax(0,.94fr) minmax(0,1fr) minmax(0,.93fr) minmax(0,1.1fr); gap: 9px; }
+.miners-list .block-metric { height: 100%; padding: 14px 10px; gap: 9px; }
+.miners-list .block-metric strong { font-size: clamp(17px,1.45vw,26px); overflow-wrap: anywhere; }
+.miners-list .block-metric h2 { font-size: 10px; }
+.miners-list .block-metric small { line-height: 1.35; font-size: 11px; }
+.miners-list .mn-registry .block-metric { background: url("/network-pixels.svg") right center / 65px auto no-repeat, var(--surface); }
+.miners-list .mn-registry strong { color: var(--warn); }
+.miners-list .mn-registry.complete strong { color: var(--ok); }
+.miners-list .block-metric:has(.mn-definition) h2 { padding-right: 14px; }
+.miners-list .mn-definition { position: absolute; top: 12px; right: 7px; color: var(--brand); }
+.miners-list .mn-definition summary { cursor: pointer; display: grid; place-items: center; list-style: none; }
+.miners-list .mn-definition summary::-webkit-details-marker { display:none; }
+.miners-list .mn-definition svg { width: 15px; height: 15px; }
+.miners-list .mn-definition p { position: absolute; z-index: 4; width: min(230px,70vw); top: 12px; right: 0; padding: 10px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); color: var(--tx); font: 500 12px/1.5 'Inter Variable',sans-serif; }
+.miners-list .mn-search { display: flex; align-items: center; gap: 3px; width: min(30%,320px); min-width: 180px; border: 1px solid var(--line2); border-radius: 7px; background: var(--panel2); }
+.miners-list .mn-search button { display: grid; place-items: center; border: 0; background: transparent; padding: 6px 7px; }
+.miners-list .mn-search svg { width: 15px; height: 15px; color: var(--tx2); }
+.miners-list .mn-search input { width: 100%; min-width: 0; height: 30px; border: 0; background: transparent; color: var(--tx); font: 500 12px/1.4 'Inter Variable',sans-serif; }
+.miners-list .mn-search input::placeholder { color: var(--tx3); }
+.miners-list .mn-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; padding: 8px 14px; border-block: 1px solid var(--line); }
+.miners-list .mn-tools [role="group"] { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.miners-list .mn-tools [role="group"] + [role="group"] { padding-left: 12px; border-left: 1px solid var(--line2); }
+.miners-list .mn-tools button { min-height: 28px; padding-inline: 9px; }
+.miners-list .mn-registration button[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); background: var(--brandSoft); }
+.miners-list .mn-table { table-layout: fixed; }
+.miners-list .mn-table th:first-child { width: 20%; }
+.miners-list .mn-table th:nth-child(2) { width: 30%; }
+.miners-list .mn-table th:nth-child(6) { width: 16%; }
+.miners-list .mn-table :is(td,th):nth-child(n+3) { text-align: right; }
+.miners-list .mn-table td { padding-block: 6px; line-height: 1.35; }
+.miners-list .mn-table td:nth-child(1) > span { max-width: 100%; }
+.miners-list .mn-table td:nth-child(1) a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650 !important; }
+.miners-list .mn-table .chip { font-size: 10px; line-height: 1.3; border-radius: 4px; padding: 1px 5px; }
+.miners-list .mn-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; color: var(--tx2); font: 500 12px/1.4 'Inter Variable',sans-serif; }
+.miners-list .mn-footer nav { display:flex; gap: 5px; }
+.miners-list .mn-footer button { min-width: 28px; }
+.miners-list .mn-footer button:disabled { opacity: .4; cursor: default; }
+@media (min-width: 851px) and (max-width: 1360px) {
+  .miners-list .block-metric { gap: 6px; padding-inline: 8px; }
+  .miners-list .block-metric > svg { width: 19px; height: 19px; }
+  .miners-list .mn-table { font-size: 11px; }
+  .miners-list .mn-table .chip { padding-inline: 3px; }
+}
+@media (max-width: 850px), (min-width: 921px) and (max-width: 1130px) {
+  .miners-list .block-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .miners-list .mn-table td { overflow-wrap: anywhere; }
+  .miners-list .mn-table :is(td,th):nth-child(n+3) { text-align: left; }
+  .miners-list .mn-table td:nth-child(2) { grid-column: 1/-1; }
+  .miners-list .mn-table td:last-child::before { display: block; content: attr(data-label); }
+  .miners-list .mn-definition p { right: auto; left: -95px; }
+}
+@media (max-width: 630px) {
+  .miners-list .block-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .miners-list .mn-registry { grid-column: 1/-1; }
+  .miners-list .mn-registry .block-metric { min-height: auto; }
+  .miners-list .mn-definition p { right: 0; left: auto; }
+  .miners-list .mn-search { min-width: 0; width: clamp(145px,48%,235px); }
+  .miners-list .mn-tools { padding: 8px; gap: 7px; }
+  .miners-list .mn-tools button { min-height: 32px; padding-inline: 6px; }
+  .miners-list .mn-tools [role="group"] + [role="group"] { padding-left: 0; border: 0; }
+}
+@media (min-width: 1131px) and (max-height: 800px) {
+  .miners-list .block-metric { padding-block: 9px; }
+  .miners-list .mn-tools { padding-block: 5px; }
+  .miners-list .mn-table :is(td,th) { padding-block: 3px; }
+  .miners-list .mn-table th { white-space: nowrap; }
+}
+@media (max-width: 420px) {
+  .miners-list .mn-search { flex: 1 1 100%; }
+}

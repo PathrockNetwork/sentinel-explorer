@@ -163,7 +163,7 @@ export type Provider = {
   /** True when the offer listing attaches an endpoint URL to this miner's offers (reported, not verified). */
   listed_endpoint?: boolean;
 };
-export type ProviderList = { providers: Provider[]; total_active_in_window: number; registration_snapshot: RegistrationSnapshot; window_hours: number; definitions: Record<string, string>; note: string };
+export type ProviderList = { providers: Provider[]; total_active_in_window: number; total_matching: number; top_payment_planck: string | null; page: number; registration_snapshot: RegistrationSnapshot; window_hours: number; definitions: Record<string, string>; note: string };
 export type ProviderDetail = {
   registration_snapshot: RegistrationSnapshot;
   provider: {
@@ -320,7 +320,7 @@ export const getOffer = (key: string) => get<OfferDetail>(`/api/v1/offers/${enc(
 export const getChannels = (opts: { limit?: number; before?: string; status?: string; provider?: string; payer?: string; model?: string; open_method?: string } = {}) => get<ChannelList>(withQuery("/api/v1/channels", opts));
 export const getChannel = (id: string) => get<ChannelDetail>(`/api/v1/channels/${enc(id)}`);
 export const getSettlements = (opts: { limit?: number; before?: string; kind?: string; hours?: number } = {}) => get<SettlementList>(withQuery("/api/v1/settlements", opts));
-export const getProviders = (opts: { hours?: number; limit?: number; offset?: number; sort?: string; registered?: string; calibrated?: string; q?: string } = {}) => get<ProviderList>(withQuery("/api/v1/compute/providers", opts));
+export const getProviders = (opts: { hours?: number; limit?: number; offset?: number; page?: number; sort?: string; registered?: string; calibrated?: string; q?: string } = {}) => get<ProviderList>(withQuery("/api/v1/compute/providers", opts));
 export const getProvider = (address: string, hours = 24) => get<ProviderDetail>(`/api/v1/compute/providers/${enc(address)}?hours=${hours}`);
 export const getModels = (hours = 24) => get<ModelList>(`/api/v1/compute/models?hours=${hours}`);
 export const getModel = (hash: string, hours = 24) => get<ModelDetail>(`/api/v1/compute/models/${enc(hash)}?hours=${hours}`);
