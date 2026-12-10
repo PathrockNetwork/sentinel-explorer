@@ -18,16 +18,16 @@ export function LedgerMetric({ label, value, note, icon, children }: {
   </div>;
 }
 
-export function LedgerPagination({ total, current, limit, noun, label, rangeLabel, onSize, onPage }: {
-  total?: number; current: number; limit: number; noun: string; label: string; rangeLabel: string;
+export function LedgerPagination({ total, current, limit, noun, label, rangeLabel, sizes = ledgerSizes, onSize, onPage }: {
+  total?: number; current: number; limit: number; noun: string; label: string; rangeLabel?: string; sizes?: readonly number[];
   onSize: (size: number) => void; onPage: (page: number) => void;
 }) {
   const last = Math.max(1, Math.ceil((total ?? 0) / limit));
   const firstNumber = Math.max(1, Math.min(current - 2, last - 4));
   const pages = Array.from({ length: Math.min(5, last) }, (_, i) => firstNumber + i);
   return <footer className="block-footer"><label>Rows per page <select value={limit} onChange={e => onSize(Number(e.target.value))}>
-        {ledgerSizes.map(n => <option key={n}>{n}</option>)}</select></label>
-        {total !== undefined && <span>{total ? int((current - 1) * limit + 1) + "–" + int(Math.min(current * limit, total)) : "0"} of {int(total)} {noun} ({rangeLabel})</span>}
+        {sizes.map(n => <option key={n}>{n}</option>)}</select></label>
+        {total !== undefined && <span>{total ? int((current - 1) * limit + 1) + "–" + int(Math.min(current * limit, total)) : "0"} of {int(total)} {noun}{rangeLabel && " (" + rangeLabel + ")"}</span>}
         {total !== undefined && <nav aria-label={label}>
           <button aria-label="First page" disabled={current === 1} onClick={() => onPage(1)}>«</button>
           <button aria-label="Previous page" disabled={current === 1} onClick={() => onPage(current - 1)}>‹</button>

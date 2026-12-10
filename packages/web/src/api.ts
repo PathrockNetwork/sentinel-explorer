@@ -304,6 +304,16 @@ export const getDelegations = (address: string) => get<{ sessions: unknown[]; no
 
 // ── compute ──
 export const getComputeOverview = (hours = 24) => get<ComputeOverview>(`/api/v1/compute/overview?hours=${hours}`);
+export type OfferFilters = { model?: string; provider?: string; state?: string; source?: string; anchor?: string };
+export type OfferBucket = { offers: number; median_twice_planck: string | null; turns: number | null; duration: number | null };
+export type OfferSummary = {
+  offers: number; miners: number; live: number; at: number; min_escrow_planck: string | null; max_escrow_planck: string | null;
+  lowest_live_escrow_planck: string | null; median_twice_planck: string | null; min_turns: number | null; max_turns: number | null;
+  min_duration: number | null; max_duration: number | null; series: OfferBucket[];
+};
+export const getOfferSummary = (params: OfferFilters) => get<OfferSummary>(withQuery("/api/v1/offers/summary", params));
+export const getOfferPage = (params: OfferFilters & { sort: string; dir: string; limit: number; page: number }) =>
+  get<{ offers: Offer[]; total: number; page: number; anchor: number }>(withQuery("/api/v1/offers/browse", params));
 export const getOffers = (opts: { limit?: number; model?: string; provider?: string; state?: string; source?: string; sort?: string; signature?: string } = {}) => get<OfferList>(withQuery("/api/v1/offers", opts));
 export const getOfferMarket = () => get<OfferMarket>("/api/v1/offers/market");
 export const getOffer = (key: string) => get<OfferDetail>(`/api/v1/offers/${enc(key)}`);
