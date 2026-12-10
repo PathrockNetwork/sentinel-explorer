@@ -12,19 +12,9 @@ import type pg from "pg";
 import { SETTLEMENT_KINDS, metricRef } from "@sentinel-explorer/core";
 import { HASH, SS58, amount, bad, filters, flag, heightRange, hoursOf, limitOf, missing, num, query } from "./common";
 
-type Row = Record<string, any>;
+import { OFFER_COLS, offerFilter, offerJson, registerOfferBrowse } from "./offerBrowse";
 
-const OFFER_COLS = `o.offer_key, o.kind, o.provider, o.model_hash, o.precision, o.enclave_key, o.min_escrow_planck, o.max_turns,
-  o.max_duration_blocks, o.reattest_every, o.capacity_hint, o.expiry_block, o.nonce, o.fee_profile, o.forward, o.signature_valid,
-  o.signature_method, o.acceptance_valid, o.source, o.first_seen_height, o.first_seen_at, o.last_seen_at, o.published_at, o.state,
-  o.uses_accepted, o.uses_failed, m.registry_name, m.gateway_id`;
-const offerJson = (r: Row) => ({
-  ...r, expiry_block: num(r.expiry_block), first_seen_height: num(r.first_seen_height), signature_valid: flag(r.signature_valid), acceptance_valid: flag(r.acceptance_valid),
-  terms: {
-    min_escrow_planck: amount(r.min_escrow_planck), max_turns: r.max_turns, max_duration_blocks: num(r.max_duration_blocks),
-    reattest_every: r.reattest_every, capacity_hint: r.capacity_hint, precision: r.precision,
-  },
-});
+type Row = Record<string, any>;
 
 const CHANNEL_COLS = `channel_id, payer, provider, escrow_planck, open_method, model_hash, precision, max_turns, max_duration_blocks, settlement_class,
   status, opened_height, opened_at, closed_height, closed_at, settlement_kind, aggregate_gn, cooperative, refund_reason, evidence_count, turns_committed, offer_key`;
@@ -62,6 +52,7 @@ const shaped = (row: Row) => Object.fromEntries(Object.entries(row).map(([k, v])
 
 export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Pool }): void {
   const { pool } = deps;
+  registerOfferBrowse(app, pool);
   const q = <T extends pg.QueryResultRow = Row>(text: string, params: unknown[] = []) => pool.query<T>(text, params);
   const windowStart = (hours: number) => `date_trunc('hour', now()) - make_interval(hours => $1)`;
 
@@ -187,25 +178,6 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
       note: "Compute revenue counts only settlement payments to miners. Escrow is locked value, refunds return the payer's own funds, and rewards, subsidies and fees are protocol emissions kept apart from inference revenue.",
     };
   });
-
-  /** Offer filter shared by the list and its summary (no cursor: newest first). */
-  function offerFilter(params: Record<string, string | undefined>) {
-    const f = filters();
-    if (params.model) {
-      if (!HASH.test(params.model)) throw new Error("model must be a 0x hash");
-      f.add("o.model_hash = ?", params.model.toLowerCase());
-    }
-    if (params.provider) {
-      if (!SS58.test(params.provider)) throw new Error("provider must be an SS58 address");
-      f.add("o.provider = ?", params.provider);
-    }
-    const state = params.state ?? "live";
-    if (state !== "all") f.add("o.state = ?", state);
-    if (params.source) f.add("o.source = ?", params.source);
-    // Only offers whose miner signature this explorer verified, unless explicitly asked otherwise.
-    if (params.signature !== "any") f.add("o.signature_valid = true");
-    return { where: f.where(), values: f.values() };
-  }
 
   app.get("/api/v1/offers", async (req, reply) => {
     const params = query(req);

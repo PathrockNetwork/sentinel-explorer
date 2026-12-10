@@ -7,6 +7,8 @@ const TTL: Record<string, number> = {
   "/api/v1/series": 5_000,
   "/api/v1/compute/overview": 5_000,
   "/api/v1/offers": 5_000,
+  "/api/v1/offers/summary": 30_000,
+  "/api/v1/offers/browse": 8_000,
   "/api/v1/offers/market": 5_000,
   "/api/v1/channels": 3_000,
   "/api/v1/settlements": 5_000,
