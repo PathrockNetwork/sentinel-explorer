@@ -286,6 +286,17 @@ export const getEventSummary = (hours: number) => get<EventSummary>(withQuery("/
 export const getEventPage = (opts: { hours: number; page: number; limit: number; anchor?: number; section?: string; method?: string; group?: string; signer?: string; q?: string; order?: string }) =>
   get<{ total: number; page: number; anchor: number; events: ChainEvent[] }>(withQuery("/api/v1/events/browse", opts));
 export const getEvents = (opts: { limit?: number; before?: string; section?: string; method?: string; signer?: string } = {}) => get<{ events: ChainEvent[]; raw_window_from: number | null }>(withQuery("/api/v1/events", opts));
+export type TransferSummary = {
+  total: number; volume_planck: string; senders: number; receivers: number; trend: number[];
+  previous_total: number | null; previous_volume_planck: string | null; retention_hours: number;
+};
+export type TransferFilters = { hours: number; limit: number; page: number; anchor?: string; address?: string; direction?: string;
+  asset?: string; min?: string; max?: string; q?: string; sort?: string };
+export const getTransferSummary = (hours: number) => get<TransferSummary>(withQuery("/api/v1/transfers/summary", { hours }));
+export const getTransferPage = (params: TransferFilters) =>
+  get<{ transfers: Transfer[]; total: number; page: number; anchor: number }>(withQuery("/api/v1/transfers/browse", params));
+export const getTransferCall = (height: number, index: number) =>
+  get<{ ext_index: number | null; phase: string | null; section: string | null; method: string | null; args: Json | null; success: boolean | null }>(`/api/v1/transfers/${height}:${index}`);
 export const getTransfers = (opts: { address?: string; limit?: number; before?: string } = {}) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", opts));
 export const getAccountsList = (opts: { limit?: number; offset?: number; q?: string } = {}) => get<{ accounts: { address: string; extrinsics: number; first_height: number | null; last_height: number | null; miner: boolean }[]; total: number; limit: number; offset: number; window_from: number | null; note: string }>(withQuery("/api/v1/accounts", opts));
 export const getAccount = (address: string) => get<AccountView>(`/api/v1/accounts/${enc(address)}`);
