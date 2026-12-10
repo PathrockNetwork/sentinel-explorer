@@ -89,9 +89,12 @@ export type BlockDetail = {
 
 export type Transfer = { height: number; event_index: number; time: string | null; from_address: string; to_address: string; amount_planck: string };
 
-export type AccountView = {
-  address: string; roles: string[];
-  balance: { free_planck: string; reserved_planck: string; frozen_planck: string; nonce: number; read_at_height: number; source: string };
+export type AccountBalance = {
+  exists: boolean; free_planck: string; reserved_planck: string; frozen_planck: string; nonce: number; read_at_height: number; source: string;
+};
+
+export type AccountActivity = {
+  address: string; indexed: boolean; roles: string[];
   miner: {
     registered_height: number | null; self_stake_planck: string | null; delegated_stake_planck: string | null; commission_rate_ppm: number | null; is_active: boolean | null;
     benchmark_cap: Json | null; calibration_version: number | null; assurance_tier: string | null; attested_inventory: Json | null; blacklisted: boolean; note: string;
@@ -299,7 +302,8 @@ export const getTransferCall = (height: number, index: number) =>
   get<{ ext_index: number | null; phase: string | null; section: string | null; method: string | null; args: Json | null; success: boolean | null }>(`/api/v1/transfers/${height}:${index}`);
 export const getTransfers = (opts: { address?: string; limit?: number; before?: string } = {}) => get<{ transfers: Transfer[]; raw_window_from: number | null; note: string }>(withQuery("/api/v1/transfers", opts));
 export const getAccountsList = (opts: { limit?: number; offset?: number; q?: string } = {}) => get<{ accounts: { address: string; extrinsics: number; first_height: number | null; last_height: number | null; miner: boolean }[]; total: number; limit: number; offset: number; window_from: number | null; note: string }>(withQuery("/api/v1/accounts", opts));
-export const getAccount = (address: string) => get<AccountView>(`/api/v1/accounts/${enc(address)}`);
+export const getAccountActivity = (address: string) => get<AccountActivity>(`/api/v1/accounts/${enc(address)}?view=activity`);
+export const getAccountBalance = (address: string) => get<AccountBalance>(`/api/v1/accounts/${enc(address)}/balance`);
 export const getDelegations = (address: string) => get<{ sessions: unknown[]; note: string }>(withQuery("/api/v1/delegations", { address }));
 
 // ── compute ──

@@ -222,7 +222,6 @@ export default function App() {
   }, []);
 
   const d = useDashboard({ live });
-  const route = readRoute();
   const chainName = d.config?.chain.name ?? "FLOP Testnet";
 
   const onCopy = useCallback((value: string) => {
@@ -339,7 +338,7 @@ export default function App() {
           {page === "sessions" && <Sessions live={live} />}
           {page === "settlements" && <Settlements live={live} />}
           {page === "accounts" && <Accounts live={live} />}
-          {page === "account" && route.segments[1] ? <Account address={route.segments[1]} live={live} /> : null}
+          {page === "account" && <Account live={live} />}
           {page === "validators" && <Validators live={live} />}
           {page === "agents" && <Agents live={live} />}
           {page === "rewards" && <Rewards live={live} />}

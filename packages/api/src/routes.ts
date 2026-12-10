@@ -297,29 +297,47 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     };
   });
 
-  /**
-   * Account view: a live balance read from finalized chain state on request,
-   * plus everything indexed about the account on each side of the market.
-   */
-  app.get("/api/v1/accounts/:address", async (req, reply) => {
-    const address = String((req.params as any).address);
-    if (!SS58.test(address)) return bad(reply, "address must be an SS58 address");
+  async function readAccountBalance(address: string) {
     const headHash = await rpc.call<string>("chain_getFinalizedHead", []);
-    const head = Number.parseInt((await rpc.call<any>("chain_getHeader", [headHash])).number, 16);
+    const head = Number.parseInt((await rpc.call<{ number: string }>("chain_getHeader", [headHash])).number, 16);
     const reader = await deps.reader();
     const account = (await reader.get("system", "account", [address], headHash)) as { nonce?: number; data?: { free?: unknown; reserved?: unknown; frozen?: unknown } } | null;
+    return {
+      exists: account !== null,
+      free_planck: integer(account?.data?.free) ?? "0", reserved_planck: integer(account?.data?.reserved) ?? "0",
+      frozen_planck: integer(account?.data?.frozen) ?? "0", nonce: account?.nonce ?? 0, read_at_height: head,
+      source: "live storage read (system.account) at the finalized head",
+    };
+  }
+  const balanceUnavailable = "Finalized balance is temporarily unavailable from the chain RPC.";
+
+  app.get("/api/v1/accounts/:address/balance", async (req, reply) => {
+    const address = String((req.params as { address: string }).address);
+    if (!SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    try {
+      return await readAccountBalance(address);
+    } catch {
+      return reply.code(503).send({ error: balanceUnavailable });
+    }
+  });
+
+  app.get("/api/v1/accounts/:address", async (req, reply) => {
+    const address = String((req.params as { address: string }).address);
+    if (!SS58.test(address)) return bad(reply, "address must be an SS58 address");
+    const view = query(req).view ?? "full";
+    if (view !== "activity" && view !== "full") return bad(reply, "view must be activity or full");
     const [provider, sent, transfers, channels, sessions, identities, rewards, slashing, vouchers] = await Promise.all([
       q(`select address, registered_height, self_stake_planck, delegated_stake_planck, commission_rate_ppb, is_active, benchmark_cap, calibration_version,
                 cap_gflops_per_sec, assurance_tier, blacklisted, first_seen_height, attested_inventory
          from providers where address = $1`, [address]),
-      q(`select count(*)::int as n, min(height) as first, max(height) as last from (select height from extrinsics where signer = $1 order by height desc limit 10000) s`, [address]),
+      q(`select count(*)::int as n, min(height) as first, max(height) as last from (select height from extrinsics where is_signed and signer = $1 order by height desc limit 10000) s`, [address]),
       q(`select count(*) filter (where from_address = $1)::int as sent, count(*) filter (where to_address = $1)::int as received,
                 coalesce(sum(amount_planck) filter (where from_address = $1), 0)::numeric as sent_planck,
                 coalesce(sum(amount_planck) filter (where to_address = $1), 0)::numeric as received_planck
          from transfers where from_address = $1 or to_address = $1`, [address]),
       q(`select count(*) filter (where payer = $1)::int as payer_channels, count(*) filter (where provider = $1)::int as provider_channels,
                 count(*) filter (where payer = $1 and status in ('open', 'pending_ack', 'disputed', 'settlement_posted'))::int as payer_open,
-                coalesce(sum(escrow_planck) filter (where payer = $1), 0)::numeric as payer_escrow,
+                coalesce(sum(escrow_planck) filter (where payer = $1 and status in ('open', 'pending_ack', 'disputed', 'settlement_posted')), 0)::numeric as payer_escrow,
                 count(distinct provider) filter (where payer = $1)::int as providers_used
          from compute_channels where payer = $1 or provider = $1`, [address]),
       q(`select 'delegate' as role, owner as counterparty, created_height, status, spent_planck, calls_executed from agent_sessions where delegate = $1
@@ -331,10 +349,14 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       q(`select instrument, count(*)::int as n, sum(amount_planck)::numeric as planck, min(height) as first, max(height) as last from voucher_records where beneficiary = $1 group by 1`, [address]),
     ]);
     const c = channels.rows[0] ?? {};
-    const observed =
-      provider.rows[0] || sent.rows[0]?.n || transfers.rows[0]?.sent || c.payer_channels || c.provider_channels || sessions.rows.length ||
-      identities.rows.length || rewards.rows.length || vouchers.rows[0]?.n;
-    if (!observed && account === null) return missing(reply, "this account");
+    const indexed = Boolean(provider.rows[0] || sent.rows[0]?.n || transfers.rows[0]?.sent || transfers.rows[0]?.received ||
+      c.payer_channels || c.provider_channels || sessions.rows.length || identities.rows.length || rewards.rows.length ||
+      slashing.rows.length || vouchers.rows[0]?.n);
+    const balance = view === "full" ? await readAccountBalance(address).catch(() => null) : null;
+    if (view === "full" && !indexed) {
+      if (!balance) return reply.code(503).send({ error: balanceUnavailable });
+      if (!balance.exists) return missing(reply, "this account");
+    }
     const miner = provider.rows[0];
     return {
       address,
@@ -346,10 +368,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
         ...(identities.rows.length ? ["agent identity owner"] : []),
         ...(sent.rows[0]?.n ? ["extrinsic signer"] : []),
       ],
-      balance: {
-        free_planck: integer(account?.data?.free) ?? "0", reserved_planck: integer(account?.data?.reserved) ?? "0", frozen_planck: integer(account?.data?.frozen) ?? "0",
-        nonce: account?.nonce ?? 0, read_at_height: head, source: "live storage read (system.account) at the finalized head",
-      },
+      indexed,
+      balance: balance ?? (view === "activity" ? null : {
+        free_planck: null, reserved_planck: null, frozen_planck: null, nonce: null, read_at_height: null, source: balanceUnavailable,
+      }),
       miner: miner
         ? {
             registered_height: num(miner.registered_height), self_stake_planck: amount(miner.self_stake_planck), delegated_stake_planck: amount(miner.delegated_stake_planck),

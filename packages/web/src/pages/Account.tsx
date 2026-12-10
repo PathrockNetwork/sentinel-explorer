@@ -7,36 +7,45 @@
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TX2, TX3 } from "../components/ui";
 import { Addr, DetailHeader, Flop, Hash, Height, Kv, Note, Status, Tile, th, td, tdMono, tdNum, tileGrid, thNum } from "../components/pieces";
-import { getAccount, getExtrinsics, getTransfers, type AccountView, type Extrinsic, type Transfer } from "../api";
+import { getAccountActivity, getAccountBalance, getExtrinsics, getTransfers, type Extrinsic, type Transfer } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
-import { href } from "../useRoute";
+import { href, useRoute } from "../useRoute";
 import { compactFlop, int } from "../format";
 
 const SS58 = /^5[1-9A-HJ-NP-Za-km-z]{47}$/;
 
-export function Account({ address, live }: { address: string; live: boolean }) {
-  const valid = SS58.test(address);
-  const q = useLoad(() => getAccount(address), address);
-  const a: AccountView | null = q.data;
+export function Account({ live }: { live: boolean }) {
+  const address = useRoute().segments[1] ?? "";
+  if (!SS58.test(address)) return <Section><EmptyState title="Not a valid address" text="Enter an SS58 address (this network uses prefix 42)." /></Section>;
+  return <AccountProfile key={address} address={address} live={live}/>;
+}
+
+function AccountProfile({ address, live }: { address: string; live: boolean }) {
+  const q = useLoad(() => getAccountActivity(address), address);
+  const balance = useLoad(() => getAccountBalance(address), address);
+  const a = q.data;
   const extrinsics = useLive(() => getExtrinsics({ signer: address, limit: 10 }), [address], live && !!a, 6_000, `account:exts:${address}`);
   const transfers = useLive(() => getTransfers({ address, limit: 10 }), [address], live && !!a, 6_000, `account:transfers:${address}`);
-  if (!valid) return <Section><EmptyState title="Not a valid address" text="Enter an SS58 address (this network uses prefix 42)." /></Section>;
-  if (q.notFound) return <Section><DetailHeader back={{ to: href("overview"), label: "Back to overview" }} title="Account" id={address} /><EmptyState title="Not observed" text="This explorer has no indexed record of this account and the chain holds no balance record for it." /></Section>;
-  if (q.error && !a) return <Section><EmptyState title="Could not load this account" text={q.error} /></Section>;
+  if (q.error) return <Section><EmptyState title="Could not load this account" text={q.error} /><button onClick={q.reload}>Retry activity</button></Section>;
   if (!a) return <Section><EmptyState title="Loading account…" text="" /></Section>;
+  if (!a.indexed && balance.data?.exists === false) return <Section><DetailHeader back={{ to: href("accounts"), label: "Back to accounts" }} title="Account" id={address} /><EmptyState title="Not observed" text="No indexed activity or finalized balance record was found for this address." /></Section>;
+  const chainBalance = balance.data;
+  const balanceHint = chainBalance ? `Finalized block ${int(chainBalance.read_at_height)}` : balance.loading ? "Reading finalized balance…" : "Balance unavailable";
   const miner = a.miner;
   const benchmarkCap = (miner?.benchmark_cap as { capGflopsPerSec?: number } | null | undefined)?.capGflopsPerSec ?? null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <DetailHeader back={{ to: href("overview"), label: "Back to overview" }} title="Account" id={address}>
+      <DetailHeader back={{ to: href("accounts"), label: "Back to accounts" }} title="Account" id={address}>
         {a.roles.map((r) => <span key={r} className="chip chip-brand">{r}</span>)}
       </DetailHeader>
 
+      {balance.error && <div role="status" className="account-notice">Finalized balance is temporarily unavailable. <button onClick={balance.reload}>Retry balance</button></div>}
+      {!a.indexed && !balance.data?.exists && <Note>No indexed activity was found for this address.</Note>}
       <div style={tileGrid}>
-        <Tile label="Free balance" value={compactFlop(a.balance.free_planck)} hint={`read at block ${int(a.balance.read_at_height)} (finalized)`} />
-        <Tile label="Reserved" value={compactFlop(a.balance.reserved_planck)} hint="reserved by the runtime" />
-        <Tile label="Nonce" value={int(a.balance.nonce)} hint="account index" />
+        <Tile label="Free balance" value={compactFlop(chainBalance?.free_planck)} hint={balanceHint} />
+        <Tile label="Reserved" value={compactFlop(chainBalance?.reserved_planck)} hint="reserved by the runtime" />
+        <Tile label="Nonce" value={int(chainBalance?.nonce)} hint="account index" />
         <Tile label="Channels as payer" value={int(a.channels.as_payer)} hint={`${int(a.channels.payer_open)} still open · ${compactFlop(a.channels.payer_escrow_locked_planck)} escrow locked`} />
         <Tile label="Channels as miner" value={int(a.channels.as_provider)} hint={a.channels.as_provider ? "served to paying keys" : "no channel served"} />
         <Tile label="Extrinsics signed" value={`${int(a.extrinsics.sent)}${a.extrinsics.capped ? "+" : ""}`} hint={a.extrinsics.window_from !== null ? `raw rows kept from block ${int(a.extrinsics.window_from)}` : "inside the raw window"} />
@@ -79,7 +88,7 @@ export function Account({ address, live }: { address: string; live: boolean }) {
         )}
       </Section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px,100%), 1fr))", gap: 16 }}>
         <Section title="Transfers (raw window)">
           <Kv items={[
             { k: "Sent", v: `${int(a.transfers.sent)} transfers · ${compactFlop(a.transfers.sent_planck)}` },
@@ -134,7 +143,7 @@ export function Account({ address, live }: { address: string; live: boolean }) {
       )}
 
       <Note>{a.note}</Note>
-      <span style={{ font: `400 12px/1.5 sans-serif`, color: TX2 }}>{a.balance.source}.</span>
+      {chainBalance && <span style={{ font: `400 12px/1.5 sans-serif`, color: TX2 }}>{chainBalance.source}.</span>}
     </div>
   );
 }
