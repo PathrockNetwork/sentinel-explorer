@@ -10,6 +10,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type pg from "pg";
 import type { JsonRpc, StorageReader, SubstrateChain } from "@sentinel-explorer/core";
 import { HASH, SS58, amount, bad, cursor, definitions, filters, flag, heightRange, hoursOf, integer, limitOf, memo, missing, num, query, rawWindowStart } from "./common";
+import { registerEventBrowse } from "./eventBrowse";
 import { registerExtrinsicBrowse } from "./extrinsicBrowse";
 
 export type Deps = {
@@ -38,6 +39,7 @@ const eventJson = (r: Row) => ({ ...r, height: Number(r.height), ext_index: num(
 export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   const { pool, rpc } = deps;
   registerExtrinsicBrowse(app, pool);
+  registerEventBrowse(app, pool);
   const q = <T extends pg.QueryResultRow = Row>(text: string, params: unknown[] = []) => pool.query<T>(text, params);
 
   const state = memo(2_000, async () => {

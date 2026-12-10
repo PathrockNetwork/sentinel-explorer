@@ -82,6 +82,16 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       { name: "result", location: "query", choices: ["success", "failed", "unknown"], description: "Dispatch outcome." },
       { name: "anchor", location: "query", description: "Reuse the returned anchor to hold the head and time window while paging." }] },
   { id: "extrinsic", method: "GET", path: "/api/v1/extrinsics/:ref", title: "Extrinsic detail", category: "Chain", tags: ["extrinsics"], description: "One extrinsic and the events it emitted.", response: "extrinsic, events[]", parameters: [{ name: "ref", location: "path", required: true, description: "<height>:<index> or <blockHash>:<index>." }] },
+  { id: "events-summary", method: "GET", path: "/api/v1/events/summary", title: "Event activity", category: "Chain", tags: ["events"],
+    description: "Indexed event counts for the selected and preceding windows, activity buckets, distinct retained event types and the latest event. Average is over the latest 1,000 indexed blocks.",
+    response: "total, previous, trend[], average, blocks_sampled, unique_methods, sections[], latest", parameters: [{ name: "hours", location: "query", choices: ["24", "168", "720"], default: "24", description: "Block time window." }] },
+  { id: "events-browse", method: "GET", path: "/api/v1/events/browse", title: "Browse events", category: "Chain", tags: ["events"],
+    description: "Numbered pages of retained events. Search by method, metadata field name or full signer address.", response: "events[], total, page, anchor",
+    parameters: [{ ...limit, default: "10" }, { name: "hours", location: "query", choices: ["24", "168", "720"], default: "24", description: "Block time window." },
+      { name: "page", location: "query", min: 1, description: "Page number." }, { name: "anchor", location: "query", description: "Server timestamp returned on the first page." },
+      { name: "section", location: "query", description: "Exact runtime section." }, { name: "method", location: "query", description: "Exact method within section." },
+      { name: "group", location: "query", choices: ["compute"], description: "Runtime sections starting with compute." }, { name: "signer", location: "query", description: "Owning extrinsic signer." },
+      { name: "order", location: "query", choices: ["newest", "oldest"], description: "Block and event index order." }, { name: "q", location: "query", description: "Method, field name or SS58 signer." }] },
   { id: "events", method: "GET", path: "/api/v1/events", title: "Events", category: "Chain", tags: ["events"], description: "Decoded events with fields named by the runtime metadata.", response: "events[], raw_window_from", parameters: [limit, before, { name: "section", location: "query", description: "Pallet section filter." }, { name: "method", location: "query", description: "Event filter; requires section." }, { name: "signer", location: "query", description: "Only events of extrinsics signed by this SS58 address." }] },
 
   // ── Accounts ──
