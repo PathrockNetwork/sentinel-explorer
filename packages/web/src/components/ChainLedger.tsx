@@ -9,7 +9,7 @@ export const ledgerWindows = [
 export const ledgerSizes = [10, 25, 50];
 
 export function LedgerMetric({ label, value, note, icon, children }: {
-  label: string; value: string; note?: string; icon: ExplorerIconName; children?: ReactNode;
+  label: string; value: ReactNode; note?: string; icon: ExplorerIconName; children?: ReactNode;
 }) {
   return <div className="block-metric">
     <ExplorerIcon name={icon}/>

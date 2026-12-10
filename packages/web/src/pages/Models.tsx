@@ -3,10 +3,15 @@
  * demand this explorer indexed. Registry and gateway numbers are reported by
  * their sources; `indexed` is what was observed here.
  */
+import { useEffect, useState } from "react";
+import { LedgerMetric } from "../components/ChainLedger";
+import { ExplorerIcon } from "../components/ExplorerBrand";
+import { flop, formatUnits } from "../lib";
+import "./models-list.css";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TimeSeriesChart } from "../components/ui";
-import { Addr, DetailHeader, Flop, Hash, Json, Kv, ModelRef, Note, Status, Tabs, Tile, YesNo, WINDOW_OPTIONS, th, thNum, td, tdNum, tileGrid, type WindowHours, When } from "../components/pieces";
-import { getModel, getModels, type Model, type ModelDetail as ModelDetailType, type ModelList } from "../api";
+import { Addr, DetailHeader, Flop, Hash, Json, Kv, Note, Status, Tabs, Tile, WINDOW_OPTIONS, th, thNum, td, tdNum, tileGrid, type WindowHours, When } from "../components/pieces";
+import { getModel, getModels, type Model, type ModelDetail as ModelDetailType } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
 import { href, useRoute } from "../useRoute";
@@ -21,39 +26,99 @@ export function Models({ live }: { live: boolean }) {
 }
 
 function ModelsList({ live }: { live: boolean }) {
-  const route = useRoute();
-  const hours = (route.query.get("hours") ?? "24") as WindowHours;
-  const page = useLive(() => getModels(Number(hours)), [hours], live, 10_000, `models:${hours}`);
-  const d: ModelList | null = page.data;
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <Section title="Models" aside={<Tabs value={hours} onChange={(v) => { window.location.hash = href("models") + (v === "24" ? "" : `?hours=${v}`); }} options={WINDOW_OPTIONS.map((o) => ({ ...o }))} />}>
-        {page.error ? (
-          <EmptyState title="Models unavailable" text={page.error} />
-        ) : d && d.models.length === 0 ? (
-          <EmptyState title="No models observed yet" text="Models appear as the registry is read and as signed offers and sessions name them." dashed />
-        ) : (
-          <ResponsiveTable primaryColumn={0}>
-            <thead><tr><th style={th}>Model</th><th style={th}>Registry</th><th style={th}>Gateway</th><th style={thNum}>Sessions</th><th style={thNum}>Settled</th><th style={thNum}>Paid</th><th style={thNum}>Live offers</th></tr></thead>
-            <tbody>
-              {d?.models.map((m: Model) => (
-                <tr key={m.model_hash}>
-                  <td style={td}><ModelRef hash={m.model_hash} name={m.name} />{m.name === m.model_hash ? "" : <div style={{ marginTop: 2 }}><Hash value={m.model_hash} head={8} tail={6} /></div>}</td>
-                  <td style={td}>{m.registry_status ? <Status s={m.registry_status} /> : <span style={{ color: "var(--tx3)" }}>not registered</span>}</td>
-                  <td style={td}><YesNo v={m.gateway_listed} yes="listed" no="—" /></td>
-                  <td style={tdNum}>{int(m.indexed.channels_opened)}</td>
-                  <td style={tdNum}>{int(m.indexed.channels_settled)}</td>
-                  <td style={tdNum}><Flop planck={m.indexed.payment_planck} /></td>
-                  <td style={tdNum}>{int(m.live_offers.offers)}<span style={{ color: "var(--tx3)", fontWeight: 400 }}> · {int(m.live_offers.providers)} miners</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </ResponsiveTable>
-        )}
-        <div style={{ padding: "12px 16px 16px" }}><Note>{d?.note} Counts cover the last {windowLabel(Number(hours))}.</Note></div>
-      </Section>
+  const { query } = useRoute();
+  const window = WINDOW_OPTIONS.find(option => option.id === query.get("hours")) ?? WINDOW_OPTIONS[1];
+  const ascending = query.get("order") === "asc";
+  const search = query.get("q") ?? "";
+  const [input, setInput] = useState(search);
+  useEffect(() => { setInput(search); }, [search]);
+
+  const feed = useLive(() => getModels(Number(window.id)), [window.id], live, 10_000, `models:${window.id}`);
+  const models = feed.data?.models;
+  const listed = models?.filter(model => model.gateway_listed).length;
+  const verified = models?.filter(model => model.registry_status === "Verified").length;
+  const sessions = models?.reduce((sum, model) => sum + model.indexed.channels_opened, 0);
+  const paid = models && models.every(model => model.indexed.payment_planck !== null)
+    ? models.reduce((sum, model) => sum + BigInt(model.indexed.payment_planck!), 0n).toString()
+    : null;
+
+  const term = input.trim().toLowerCase();
+  const rows = (models ?? []).filter(model =>
+    [model.name, model.model_hash, model.gateway_id, model.publisher].some(value => value?.toLowerCase().includes(term))
+  ).sort((a, b) => {
+    const difference = a.indexed.channels_opened - b.indexed.channels_opened;
+    return (ascending ? difference : -difference) || a.name.localeCompare(b.name) || a.model_hash.localeCompare(b.model_hash);
+  });
+
+  function change(key: string, value: string, replace = false) {
+    const next = new URLSearchParams(location.hash.split("?")[1]);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    const target = href("models") + (next.size ? "?" + next : "");
+    if (replace) location.replace(target);
+    else location.hash = target;
+  }
+  function searchModels(value: string) {
+    setInput(value);
+    change("q", value, true);
+  }
+  function toggleSort() { change("order", ascending ? "" : "asc"); }
+  const direction = ascending ? "ascending" : "descending";
+  const sortButton = <button type="button" aria-label={`Sessions, sorted ${direction}. Reverse order`} onClick={toggleSort}>
+    Sessions <span className="md-arrow" aria-hidden="true">{ascending ? "↑" : "↓"}</span>
+  </button>;
+
+  return <div className="models-list chain-ledger">
+    <div className="block-metrics">
+      <div title="Models currently listed in the gateway catalog"><LedgerMetric icon="block" label="Total listed models" value={int(listed)}/></div>
+      <div title="Models with Verified status in the on-chain registry"><LedgerMetric icon="shield" label="Verified models" value={int(verified)}/></div>
+      <div title={`Sessions opened across all indexed models in the last ${window.label}`}><LedgerMetric icon="layers" label="Total sessions" value={int(sessions)}/></div>
+      <div title={`Settlement payments across all indexed models in the last ${window.label}: ${flop(paid, 18)}`}>
+        <LedgerMetric icon="database" label="Total FLOP paid" value={<>{formatUnits(paid, 18, 4)}{paid !== null && <span className="md-unit"> FLOP</span>}</>}/>
+      </div>
     </div>
-  );
+    <section className="block-ledger" aria-labelledby="md-title">
+      <header className="block-ledger-heading">
+        <h2 id="md-title">Models</h2>
+        <label className="md-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>
+          <input type="search" aria-label="Search models by name or address" placeholder="Search models by name or address…" maxLength={128}
+            spellCheck={false} value={input} onChange={event => searchModels(event.target.value)}/>
+        </label>
+        <div className="md-windows" role="group" aria-label="Time window">
+          {WINDOW_OPTIONS.map(option => <button key={option.id} aria-pressed={option.id === window.id}
+            onClick={() => change("hours", option.id === "24" ? "" : option.id)}>{option.label}</button>)}
+        </div>
+        <div className="md-mobile-sort">{sortButton}</div>
+      </header>
+      <ResponsiveTable aria-label="Model catalog" className="block-ledger-table md-table">
+        <thead><tr><th>Model</th><th>Registry</th><th>Gateway</th><th aria-sort={direction}>{sortButton}</th><th>Settled</th><th>Paid</th><th>Live offers</th></tr></thead>
+        <tbody>{rows.map(model => modelRow(model, window.id))}</tbody>
+      </ResponsiveTable>
+      {feed.error ? <p className="block-message" role="alert">Could not load models. {feed.error} <button onClick={feed.refresh}>Retry</button></p>
+        : !rows.length && <p className="block-message" role="status">{!models ? "Loading models…" : !models.length ? "No models observed yet." : "No models match your search."}</p>}
+    </section>
+  </div>;
+}
+
+function modelRow(model: Model, hours: WindowHours) {
+  const link = href("models", model.model_hash) + (hours === "24" ? "" : "?hours=" + hours);
+  const verified = model.registry_status === "Verified";
+  const offers = model.live_offers;
+  return <tr key={model.model_hash}>
+    <td>{model.name !== model.model_hash && <a className="md-name" href={link}>{model.name}</a>}
+      <Hash value={model.model_hash} head={8} tail={6} to={model.name === model.model_hash ? link : undefined}/></td>
+    <td>{verified ? <span className="md-verified"><ExplorerIcon name="check"/>Verified</span>
+      : model.registry_status ? <Status s={model.registry_status}/> : <span className="md-muted">Not registered</span>}</td>
+    <td>{model.gateway_listed ? <span className="md-listed">listed</span> : <span className="md-muted">Unlisted</span>}</td>
+    <td>{int(model.indexed.channels_opened)}</td><td>{int(model.indexed.channels_settled)}</td>
+    <td title={flop(model.indexed.payment_planck, 18)}>{formatUnits(model.indexed.payment_planck, 18, 4)}{model.indexed.payment_planck !== null && <span className="md-unit"> FLOP</span>}</td>
+    <td><a className="md-offers" href={href("offers") + "?model=" + encodeURIComponent(model.model_hash) + "&state=live"}
+      aria-label={`Live offers for ${model.name}: ${int(offers.offers)} offers from ${int(offers.providers)} miners`}>
+      <ExplorerIcon name="layers"/><span>{int(offers.offers)} {offers.offers === 1 ? "offer" : "offers"}</span>
+      <span aria-hidden="true">·</span><span>{int(offers.providers)} {offers.providers === 1 ? "miner" : "miners"}</span>
+    </a></td>
+  </tr>;
 }
 
 function ModelDetail({ modelHash }: { modelHash: string }) {
