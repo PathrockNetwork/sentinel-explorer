@@ -389,16 +389,20 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
     };
   });
 
-  app.get("/api/v1/compute/providers", async (req) => {
+  app.get("/api/v1/compute/providers", async (req, reply) => {
     const params = query(req);
     const h = hoursOf(params, 24, 720);
     const limit = limitOf(params, 25);
-    const offset = Math.min(100_000, Math.max(0, Number(params.offset) || 0));
-    const sort: Record<string, string> = {
-      paid: "payment_planck desc", settlements: "channels_settled desc", opened: "channels_opened desc", work: "work_gn desc", registered: "registered_height asc",
-    };
-    const conds: string[] = ["h.hour >= date_trunc('hour', now()) - make_interval(hours => $1)"];
-    const values: unknown[] = [h];
+    if (Object.values(params).some(value => typeof value !== "string")) return bad(reply, "Supply each filter once.");
+    if (params.page !== undefined && (!/^[1-9]\d{0,8}$/.test(params.page) || params.offset !== undefined)) return bad(reply, "Use a positive page number or an offset.");
+    const requestedPage = Number(params.page ?? 1);
+    const offset = params.page === undefined ? Math.min(100_000, Math.max(0, Math.trunc(Number(params.offset) || 0))) : (requestedPage - 1) * limit;
+    const sorts = { paid: "payment_planck desc", settlements: "channels_settled desc", opened: "channels_opened desc",
+      work: "work_gn desc", registered: "registered_height asc nulls last" } as const;
+    const key = params.sort ?? "paid";
+    const order = Object.hasOwn(sorts, key) ? sorts[key as keyof typeof sorts] : sorts.paid;
+    const conds: string[] = [];
+    const values: unknown[] = [h, limit, offset];
     if (params.registered === "true") conds.push("p.registered_height is not null");
     if (params.registered === "false") conds.push("p.registered_height is null");
     if (params.calibrated === "true") conds.push("p.benchmark_cap is not null");
@@ -406,24 +410,34 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
       values.push(`%${params.q.replace(/[%_\\]/g, "\\$&")}%`);
       conds.push(`(p.address like $${values.length} or exists (select 1 from provider_models pm where pm.provider = p.address and pm.gpu_model ilike $${values.length}))`);
     }
+    // Aggregate each miner once. Window-wide metrics, the filtered count and
+    // the selected rows all come from one database snapshot.
     const { rows } = await q(
-      `select p.address, p.registered_height, p.is_active, p.self_stake_planck, p.delegated_stake_planck, p.commission_rate_ppb, p.assurance_tier, p.calibration_version,
-              p.cap_gflops_per_sec, p.blacklisted,
-              sum(h.channels_opened)::int as channels_opened, sum(h.channels_settled)::int as channels_settled, sum(h.channels_refunded)::int as channels_refunded,
-              sum(h.payment_planck)::numeric as payment_planck, sum(h.refund_planck)::numeric as refund_planck, sum(h.slash_planck)::numeric as slash_planck,
-              sum(h.work_gn)::numeric as work_gn, sum(h.disputes_opened)::int as disputes_opened, sum(h.fraud_upheld)::int as fraud_upheld,
-              sum(h.failed_acks)::int as failed_acks, sum(h.ghost_completed)::int as ghost_completed, sum(h.ghost_expired)::int as ghost_expired,
-              sum(h.offers_accepted)::int as offers_accepted,
-              exists (select 1 from compute_offers o where o.provider = p.address and o.state = 'live' and o.signature_valid) as advertising,
-              (select distinct venue #>> '{}' from compute_offers o where o.provider = p.address and jsonb_typeof(o.venue) = 'string' and venue #>> '{}' ~ '^https://') is not null as listed_endpoint
-       from provider_hourly h join providers p on p.address = h.provider
-       where ${conds.join(" and ")} group by p.address order by ${sort[params.sort ?? "paid"] ?? sort.paid!} limit $${values.length + 1} offset $${values.length + 2}`,
-      [...values, limit, offset],
-    );
-    const total = (await q(`select count(distinct provider)::int as n from provider_hourly where hour >= date_trunc('hour', now()) - make_interval(hours => $1)`, [h])).rows[0];
+      `with active as materialized (
+         select h.provider as address, sum(h.channels_opened)::int as channels_opened,
+           sum(h.channels_settled)::int as channels_settled, sum(h.channels_refunded)::int as channels_refunded,
+           sum(h.payment_planck) as payment_planck, sum(h.refund_planck) as refund_planck, sum(h.slash_planck) as slash_planck,
+           sum(h.work_gn) as work_gn, sum(h.disputes_opened)::int as disputes_opened, sum(h.fraud_upheld)::int as fraud_upheld,
+           sum(h.failed_acks)::int as failed_acks, sum(h.ghost_completed)::int as ghost_completed,
+           sum(h.ghost_expired)::int as ghost_expired, sum(h.offers_accepted)::int as offers_accepted
+         from provider_hourly h where h.hour >= ${windowStart(h)} group by h.provider
+       ), matched as materialized (
+         select a.*, p.registered_height from active a join providers p using(address) ${conds.length ? "where " + conds.join(" and ") : ""}
+       ), totals as (
+         select count(*)::int as total_active, max(payment_planck) as top_paid,
+           (select count(*)::int from matched) as total_matching from active
+       ), selected as (
+         select * from matched order by ${order}, address limit $2
+         offset ${params.page === undefined ? "$3" : "least($3::bigint, (select greatest(0,(total_matching-1)/$2::int)*$2::bigint from totals))"}
+       )
+       select totals.*, s.*, p.is_active, p.self_stake_planck, p.delegated_stake_planck, p.commission_rate_ppb,
+         p.assurance_tier, p.calibration_version, p.cap_gflops_per_sec, p.blacklisted,
+         exists (select 1 from compute_offers o where o.provider=s.address and o.state='live' and o.signature_valid) as advertising,
+         exists (select 1 from compute_offers o where o.provider=s.address and jsonb_typeof(o.venue)='string' and o.venue #>> '{}' ~ '^https://') as listed_endpoint
+       from totals left join selected s on true left join providers p on p.address=s.address order by s.${order}, s.address`, values);
     const coverage = await registrationCoverage();
     return {
-      providers: rows.map((r: Row) => ({
+      providers: rows.filter(r => r.address != null).map((r: Row) => ({
         address: r.address, registered_height: num(r.registered_height), is_active: flag(r.is_active), self_stake_planck: amount(r.self_stake_planck),
         delegated_stake_planck: amount(r.delegated_stake_planck), commission_rate_ppm: r.commission_rate_ppb === null ? null : r.commission_rate_ppb / 1000,
         assurance_tier: r.assurance_tier, calibration_version: r.calibration_version, cap_gflops_per_sec: amount(r.cap_gflops_per_sec), blacklisted: r.blacklisted,
@@ -438,7 +452,10 @@ export function registerComputeRoutes(app: FastifyInstance, deps: { pool: pg.Poo
           advertising: r.advertising === true, settling: Number(r.channels_settled) > 0,
         },
       })),
-      total_active_in_window: Number(total?.n ?? 0),
+      total_active_in_window: Number(rows[0]!.total_active),
+      total_matching: Number(rows[0]!.total_matching),
+      top_payment_planck: amount(rows[0]!.top_paid),
+      page: params.page === undefined ? Math.floor(offset / limit) + 1 : Math.min(requestedPage, Math.max(1, Math.ceil(rows[0]!.total_matching / limit))),
       registration_snapshot: coverage,
       window_hours: h,
       definitions: { compute_revenue: metricRef("compute_revenue"), work_gn: metricRef("work_gn") },
