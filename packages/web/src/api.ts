@@ -337,8 +337,24 @@ export const getDispute = (channelId: string) => get<{ disputes: Dispute[]; even
 export const getRewards = (opts: { limit?: number; kind?: string; hours?: number } = {}) => get<{ rewards: { id: number; kind: string; recipient: string | null; amount_planck: string; gn_contribution: string | null; height: number; event_index: number; time: string | null; detail: Json }[]; summary: Record<string, { planck: string; records: number; recipients: number }>; window_hours: number; note: string }>(withQuery("/api/v1/rewards", opts));
 export const getVouchers = (limit = 25) => get<{ records: { instrument: string; beneficiary: string | null; amount_planck: string; height: number; event_index: number; time: string | null }[]; indexed_range: { first_height: number; last_height: number; records: number } | null; by_instrument: { instrument: string; records: number; beneficiaries: number; amount_planck: string }[]; campaign: Json | null; campaign_observed: { at: string; height: number } | null; note: string }>(`/api/v1/vouchers?limit=${limit}`);
 export const getSlashing = () => get<{ records: { scope: string; subject: string | null; channel_id: string | null; reason: string | null; amount_planck: string; blacklisted: boolean | null; height: number; event_index: number; time: string | null; method: string }[]; summary: Record<string, { records: number; subjects: number; planck: string }>; note: string }>("/api/v1/slashing");
-export const getValidators = () => get<{ validators: { address: string; total_stake_planck: string | null; self_stake_planck: string | null; delegated_stake_planck: string | null; performance_score: number | null; epoch_joined: number | null; commission_rate_ppm: number | null; blacklisted: boolean | null; active: boolean; consensus: boolean; snapshot_at: string | null }[]; summary: { registered: number; active: number; consensus: number; minimum_stake_planck: string | null }; note: string }>("/api/v1/validators");
-export const getAgents = (opts: { limit?: number; offset?: number; q?: string } = {}) => get<{ agents: { agent_id: string; owner: string | null; name: string | null; agent_type: string | null; status: string | null; verified_by: string | null; reputation_score: number | null; tasks_completed: number; task_failures: number; task_volume_planck: string; registered_height: number | null }[]; summary: { registered: number; verified: number; owners: number }; coverage: string; note: string }>(withQuery("/api/v1/agents", opts));
+export type Validator = {
+  address: string; total_stake_planck: string | null; self_stake_planck: string | null; delegated_stake_planck: string | null;
+  performance_score: number | null; epoch_joined: number | null; commission_rate_ppm: number | null;
+  blacklisted: boolean | null; active: boolean; consensus: boolean; snapshot_at: string | null;
+};
+export const getValidators = (opts: { limit?: number; page?: number; q?: string; set?: string } = {}) => get<{
+  validators: Validator[]; total_matching: number; page: number;
+  summary: { registered: number; active: number; consensus: number; minimum_stake_planck: string | null }; note: string;
+}>(withQuery("/api/v1/validators", opts));
+export type AgentIdentity = {
+  agent_id: string; owner: string | null; name: string | null; agent_type: string | null; status: string | null;
+  verified_by: string | null; reputation_score: number | null; tasks_completed: number; task_failures: number;
+  task_volume_planck: string; registered_height: number | null; updated_height: number | null;
+};
+export const getAgents = (opts: { limit?: number; offset?: number; page?: number; q?: string; type?: string; owner?: string } = {}) => get<{
+  agents: AgentIdentity[]; total_matching: number; page: number; types: string[];
+  summary: { registered: number; verified: number; owners: number }; coverage: string; note: string;
+}>(withQuery("/api/v1/agents", opts));
 
 // ── intelligence ──
 export const getObservatory = (hours = 24) => get<Observatory>(`/api/v1/observatory/overview?hours=${hours}`);

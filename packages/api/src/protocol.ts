@@ -142,21 +142,58 @@ export function registerProtocolRoutes(app: FastifyInstance, deps: { pool: pg.Po
     };
   });
 
-  app.get("/api/v1/validators", async () => {
+  // Keep the registry totals and the selected page in the same database snapshot.
+  // An explicit offset retains the original Agents API's empty-page behavior.
+  async function registryPage(table: "validators" | "agent_identities", columns: string, summary: string,
+    order: string, where: string, values: unknown[], limit: number, page: number, offset?: number) {
+    const size = `$${values.length + 1}::int`;
+    const position = `$${values.length + 2}::int`;
+    const start = offset === undefined
+      ? `least(${position} - 1, greatest(0, (matched - 1) / ${size}))::bigint * ${size}`
+      : position;
     const { rows } = await q(
-      `select address, total_stake_planck, self_stake_planck, delegated_stake_planck, performance_score, epoch_joined, commission_rate_ppb, blacklisted, active, consensus, snapshot_at
-       from validators order by consensus desc, active desc, total_stake_planck desc nulls last limit 500`,
+      `with counts as (
+         select ${summary}, count(*) filter (where ${where})::int as matched from ${table}
+       ), bounds as (select counts.*, ${start} as start_at from counts)
+       select b.*, r.* from bounds b left join lateral (
+         select ${columns} from ${table} where ${where}
+         order by ${order} limit ${size} offset b.start_at
+       ) r on true order by ${order}`,
+      [...values, limit, offset ?? page],
     );
+    return { rows, totals: rows[0], page: Math.floor(Number(rows[0].start_at) / limit) + 1 };
+  }
+
+  app.get("/api/v1/validators", async (req, reply) => {
+    const params = query(req);
+    if (Object.values(params).some(v => typeof v !== "string")) return bad(reply, "Supply each filter once.");
+    if (params.page !== undefined && !/^[1-9]\d{0,8}$/.test(params.page)) return bad(reply, "page must be a positive number");
+    const conditions: string[] = [];
+    const values: string[] = [];
+    if (params.q) {
+      values.push(params.q);
+      conditions.push("strpos(address, $1) > 0");
+    }
+    const sets: Record<string, string> = { active: "active", consensus: "consensus", outside: "not consensus", blacklisted: "blacklisted" };
+    if (params.set) {
+      if (!Object.hasOwn(sets, params.set)) return bad(reply, "Unknown validator set");
+      conditions.push(sets[params.set]!);
+    }
+    const { rows, totals, page } = await registryPage("validators",
+      "address, total_stake_planck, self_stake_planck, delegated_stake_planck, performance_score, epoch_joined, commission_rate_ppb, blacklisted, active, consensus, snapshot_at",
+      "count(*)::int as registered, count(*) filter (where active)::int as active_count, count(*) filter (where consensus)::int as consensus_count",
+      "consensus desc, active desc, total_stake_planck desc nulls last, address", conditions.join(" and ") || "true", values,
+      params.limit === undefined ? 500 : limitOf(params), Number(params.page ?? 1));
     const min = (await q(`select data->'totals'->>'validators.minimumValidatorStake' as v from chain_snapshots where data ? 'totals' order by id desc limit 1`)).rows[0]?.v;
-    const list = rows.map((v: Row) => ({
-      address: v.address, total_stake_planck: amount(v.total_stake_planck), self_stake_planck: amount(v.self_stake_planck), delegated_stake_planck: amount(v.delegated_stake_planck),
-      performance_score: v.performance_score, epoch_joined: num(v.epoch_joined), commission_rate_ppm: v.commission_rate_ppb === null ? null : v.commission_rate_ppb / 1000,
-      blacklisted: v.blacklisted, active: v.active, consensus: v.consensus, snapshot_at: v.snapshot_at,
-    }));
     return {
-      validators: list,
+      validators: rows.filter(v => v.address !== null).map((v: Row) => ({
+        address: v.address, total_stake_planck: amount(v.total_stake_planck), self_stake_planck: amount(v.self_stake_planck), delegated_stake_planck: amount(v.delegated_stake_planck),
+        performance_score: v.performance_score, epoch_joined: num(v.epoch_joined), commission_rate_ppm: v.commission_rate_ppb === null ? null : v.commission_rate_ppb / 1000,
+        blacklisted: v.blacklisted, active: v.active, consensus: v.consensus, snapshot_at: v.snapshot_at,
+      })),
+      page, total_matching: totals.matched,
       summary: {
-        registered: list.length, active: list.filter((v) => v.active).length, consensus: list.filter((v) => v.consensus).length,
+        registered: totals.registered, active: totals.active_count, consensus: totals.consensus_count,
         minimum_stake_planck: min ? (String(min).startsWith("0x") ? BigInt(min).toString() : String(min)) : null,
       },
       note: "From the staking registry and the session set as read from chain storage at the snapshot time. Consensus members are the set authoring and finalizing blocks.",
@@ -165,9 +202,10 @@ export function registerProtocolRoutes(app: FastifyInstance, deps: { pool: pg.Po
 
   app.get("/api/v1/agents", async (req, reply) => {
     const params = query(req);
-    const limit = limitOf(params, 25);
-    const offset = Math.min(100_000, Math.max(0, Number(params.offset) || 0));
-    const values: unknown[] = [];
+    if (Object.values(params).some(v => typeof v !== "string")) return bad(reply, "Supply each filter once.");
+    if (params.page !== undefined && (!/^[1-9]\d{0,8}$/.test(params.page) || params.offset !== undefined)) return bad(reply, "Use a positive page number or an offset.");
+    const offset = params.offset === undefined ? undefined : Math.min(100_000, Math.max(0, Math.trunc(Number(params.offset)) || 0));
+    const values: string[] = [];
     const conds: string[] = [];
     if (params.owner) {
       if (!SS58.test(params.owner)) return bad(reply, "owner must be an SS58 address");
@@ -175,19 +213,28 @@ export function registerProtocolRoutes(app: FastifyInstance, deps: { pool: pg.Po
       conds.push(`owner = $${values.length}`);
     }
     if (params.q) {
-      values.push(`%${params.q.replace(/[%_\\]/g, "\\$&")}%`);
-      conds.push(`(name ilike $${values.length} or agent_id ilike $${values.length} or owner ilike $${values.length})`);
+      values.push(params.q);
+      const term = `lower($${values.length})`;
+      conds.push(`(strpos(lower(name), ${term}) > 0 or strpos(lower(agent_id), ${term}) > 0 or strpos(lower(owner), ${term}) > 0)`);
     }
-    const { rows } = await q(
-      `select agent_id, owner, name, agent_type, status, verified_by, reputation_score, tasks_completed, task_failures, task_volume_planck, registered_height, updated_height
-       from agent_identities where ${conds.join(" and ") || "true"} order by registered_height desc nulls last limit $${values.length + 1} offset $${values.length + 2}`,
-      [...values, limit, offset],
-    );
-    const total = (await q(`select count(*)::int as n, count(*) filter (where verified_by is not null)::int as verified, count(distinct owner)::int as owners from agent_identities`)).rows[0];
+    if (params.type) {
+      values.push(params.type);
+      conds.push(`agent_type = $${values.length}`);
+    }
+    const { rows, totals, page } = await registryPage("agent_identities",
+      "agent_id, owner, name, agent_type, status, verified_by, reputation_score, tasks_completed, task_failures, task_volume_planck, registered_height, updated_height",
+      `count(*)::int as registered, count(*) filter (where verified_by is not null)::int as verified, count(distinct owner)::int as owners,
+       array_agg(distinct agent_type order by agent_type) filter (where agent_type is not null) as types`,
+      "registered_height desc nulls last, agent_id", conds.join(" and ") || "true", values, limitOf(params, 25), Number(params.page ?? 1), offset);
     const sweep = (await q(`select meta from collector_checkpoints where name = 'chain:agents'`)).rows[0]?.meta;
     return {
-      agents: rows.map((a: Row) => ({ ...a, task_volume_planck: amount(a.task_volume_planck), registered_height: num(a.registered_height), updated_height: num(a.updated_height) })),
-      summary: { registered: Number(total?.n ?? 0), verified: Number(total?.verified ?? 0), owners: Number(total?.owners ?? 0) },
+      agents: rows.filter(a => a.agent_id !== null).map((a: Row) => ({
+        agent_id: a.agent_id, owner: a.owner, name: a.name, agent_type: a.agent_type, status: a.status, verified_by: a.verified_by,
+        reputation_score: a.reputation_score, tasks_completed: a.tasks_completed, task_failures: a.task_failures,
+        task_volume_planck: amount(a.task_volume_planck), registered_height: num(a.registered_height), updated_height: num(a.updated_height),
+      })),
+      total_matching: totals.matched, page, types: totals.types ?? [],
+      summary: { registered: totals.registered, verified: totals.verified, owners: totals.owners },
       coverage: sweep?.finishedAt ? "complete pass" : sweep?.after ? "first pass in progress: registry rows appear as they are read" : "not started",
       note: "Entries of the on-chain agent identity registry: declared identities with an owner, verified by whoever the registry records. A registry entry is not proof that a key is an autonomous agent, and most paying keys have no entry.",
     };
