@@ -201,7 +201,7 @@ export function Section({
   bodyStyle?: CSSProperties;
 }) {
   return (
-    <section className={className} style={{ ...panel, display: "flex", flexDirection: "column", overflow: "hidden", ...style }}>
+    <section className={["record-section", className].filter(Boolean).join(" ")} style={{ ...panel, display: "flex", flexDirection: "column", overflow: "hidden", ...style }}>
       {title !== undefined && (
         <div
           style={{
@@ -217,7 +217,7 @@ export function Section({
           {aside}
         </div>
       )}
-      <div style={bodyStyle}>{children}</div>
+      <div className="record-section-body" style={bodyStyle}>{children}</div>
     </section>
   );
 }
@@ -237,9 +237,9 @@ export function EmptyState({
         padding: dashed ? "var(--record-empty-padding, 48px 24px)" : "var(--record-empty-padding, 64px 24px)",
         display: "flex",
         flexDirection: "column",
-        alignItems: "center",
+        alignItems: "stretch",
         gap: dashed ? 8 : 10,
-        textAlign: "center",
+        overflowWrap: "anywhere",
         border: dashed ? "1px dashed var(--line2)" : undefined,
         borderRadius: dashed ? 10 : undefined,
       }}
@@ -250,15 +250,7 @@ export function EmptyState({
         </svg>
       )}
       <span style={{ font: `600 16px/1.3 ${sans}`, color: TX2 }}>{title}</span>
-      <span
-        style={{
-          font: `400 15px/1.5 ${sans}`,
-          color: TX3,
-          maxWidth: dashed ? 320 : 300,
-        }}
-      >
-        {text}
-      </span>
+      {text && <span style={{ font: `400 15px/1.5 ${sans}`, color: TX3 }}>{text}</span>}
     </div>
   );
 }

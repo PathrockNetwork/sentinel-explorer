@@ -110,9 +110,37 @@
   .explorer-app .rce-heading { flex-wrap: wrap; }
 }
 
-/* Adapt data views to their actual panel width, including narrow desktop columns. */
-.explorer-app :is(.int-scroll,.txe-table-scroll,.bx-table-scroll,.nwe-table-wrap,.ste-endpoint-scroll) { container-type: inline-size; }
-@container (max-width: 1120px) {
+/* Let the browser distribute desktop columns by their contents across the panel. */
+.responsive-table { width: 100%; border-collapse: collapse; }
+.record-section { min-width: 0; container: record-section / inline-size; }
+.record-section-body .responsive-table td { overflow-wrap: anywhere; }
+
+/* Switch to labelled rows when the panel can no longer fit its columns. */
+@container record-section (max-width: 960px) {
+  .record-section-body:has(thead th:nth-child(7)) { container: table-cards / inline-size; }
+}
+@container record-section (max-width: 760px) {
+  .record-section-body:has(thead th:nth-child(4)) { container: table-cards / inline-size; }
+}
+@container record-section (max-width: 460px) {
+  .record-section-body:has(table) { container: table-cards / inline-size; }
+}
+
+/* Preserve the suffix when a full identifier would overrun its cell. */
+.hash-fluid { display: none; }
+.record-section-body td .hash-value {
+  width: 100%;
+  contain: inline-size;
+  contain-intrinsic-inline-size: clamp(12ch, 18cqi, 42ch);
+}
+.record-section-body td .hash-value > :first-child { min-width: 0; }
+.record-section-body td .hash-short { display: none; }
+.record-section-body td .hash-fluid { display: flex; min-width: 0; white-space: nowrap; }
+.record-section-body td .hash-fluid > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.record-section-body td .hash-fluid > :last-child { flex: none; }
+
+.explorer-app :is(.int-scroll,.txe-table-scroll,.bx-table-scroll,.nwe-table-wrap,.ste-endpoint-scroll) { container: table-cards / inline-size; }
+@container table-cards (max-width: 1120px) {
   /* Explicit table roles preserve semantics while each record uses a two-column grid. */
   .explorer-app table.responsive-table { display: block; width: 100%; min-width: 0 !important; max-width: 100%; table-layout: auto; white-space: normal; }
   .explorer-app table.responsive-table colgroup { display: none; }

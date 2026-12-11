@@ -5,7 +5,7 @@
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, Note, Tabs, Tile, When, WINDOW_OPTIONS, th, thNum, td, tdMono, tdNum, type WindowHours } from "../components/pieces";
+import { Addr, Hash, Note, Tabs, Tile, When, WINDOW_OPTIONS, th, thNum, td, tdMono, tdNum, type WindowHours } from "../components/pieces";
 import { getRewards, getVouchers } from "../api";
 import { useLive } from "../useLive";
 import { href, useRoute } from "../useRoute";
@@ -83,7 +83,7 @@ export function Vouchers({ live }: { live: boolean }) {
       {d && d.by_instrument.length > 0 && <Section title="Issuance by instrument" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>observed since coverage began</span>}>
           <ResponsiveTable primaryColumn={0}>
             <thead><tr><th style={th}>Instrument</th><th style={thNum}>Records</th><th style={thNum}>Beneficiaries</th><th style={thNum}>Amount</th></tr></thead>
-            <tbody>{d.by_instrument.map((x) => <tr key={x.instrument}><td style={tdMono} title={x.instrument}>0x{x.instrument.slice(2, 10)}…{x.instrument.slice(-6)}</td><td style={tdNum}>{int(x.records)}</td><td style={tdNum}>{int(x.beneficiaries)}</td><td style={tdNum}>{compactFlop(x.amount_planck)}</td></tr>)}</tbody>
+            <tbody>{d.by_instrument.map((x) => <tr key={x.instrument}><td style={tdMono}><Hash value={x.instrument}/></td><td style={tdNum}>{int(x.records)}</td><td style={tdNum}>{int(x.beneficiaries)}</td><td style={tdNum}>{compactFlop(x.amount_planck)}</td></tr>)}</tbody>
           </ResponsiveTable>
       </Section>}
       {d && <Section title="Latest issuance records">
@@ -92,7 +92,7 @@ export function Vouchers({ live }: { live: boolean }) {
         ) : (
           <ResponsiveTable primaryColumn={0}>
             <thead><tr><th style={th}>Beneficiary</th><th style={th}>Instrument</th><th style={thNum}>Amount</th><th style={th}>Block</th><th style={th}>Time</th></tr></thead>
-            <tbody>{d.records.map((r) => <tr key={`${r.height}:${r.event_index}`}><td style={td}><Addr address={r.beneficiary} /></td><td style={tdMono} title={r.instrument}>0x{r.instrument.slice(2, 10)}…</td><td style={tdNum}>{compactFlop(r.amount_planck)}</td><td style={tdMono}><a href={href("blocks", r.height)} style={{ color: "var(--tx)", textDecoration: "none" }}>{int(r.height)}</a></td><td style={td}><When iso={r.time} /></td></tr>)}</tbody>
+            <tbody>{d.records.map((r) => <tr key={`${r.height}:${r.event_index}`}><td style={td}><Addr address={r.beneficiary} /></td><td style={tdMono}><Hash value={r.instrument}/></td><td style={tdNum}>{compactFlop(r.amount_planck)}</td><td style={tdMono}><a href={href("blocks", r.height)} style={{ color: "var(--tx)", textDecoration: "none" }}>{int(r.height)}</a></td><td style={td}><When iso={r.time} /></td></tr>)}</tbody>
           </ResponsiveTable>
         )}
       </Section>}

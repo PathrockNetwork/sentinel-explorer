@@ -4,7 +4,7 @@
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, DetailHeader, Evidence, Flop, Json, Note, Status, Tile, th, thNum, td, tdMono, tdNum } from "../components/pieces";
+import { Addr, DetailHeader, Evidence, Flop, Hash, Json, Note, Status, Tile, th, thNum, td, tdMono, tdNum } from "../components/pieces";
 import { getDispute, getDisputes, getSlashing, type Dispute } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -45,7 +45,7 @@ function VerificationOverview({ live }: { live: boolean }) {
             <tbody>
               {d?.disputes.map((x: Dispute) => (
                 <tr key={`${x.channel_id}:${x.opened_height}`}>
-                  <td style={tdMono}><a href={href("verification", x.channel_id)} style={{ color: "var(--brand)", textDecoration: "none", font: `500 13px/1.45 ui-monospace, monospace` }}>{x.channel_id.slice(2, 10)}…{x.channel_id.slice(-6)}</a></td>
+                  <td style={tdMono}><Hash value={x.channel_id} to={href("verification", x.channel_id)}/></td>
                   <td style={td}><Addr address={x.challenger} /></td>
                   <td style={tdMono}><a href={href("blocks", x.opened_height)} style={{ color: "var(--tx)", textDecoration: "none" }}>{int(x.opened_height)}</a>{x.contested_turn !== null ? ` · turn ${x.contested_turn}` : ""}</td>
                   <td style={td}><Status s={x.status} /></td>

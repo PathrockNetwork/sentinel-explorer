@@ -195,22 +195,9 @@ a:hover {
 .pathrock-card small { display:block; color:var(--tx3); font-size:13px; line-height:1.45; margin-top:7px; }
 .pathrock-orbit { width:42px; height:42px; flex:none; object-fit:contain; filter:drop-shadow(0 0 7px color-mix(in srgb, var(--brand) 20%, transparent)); }
 .page-subtitle { color:var(--tx2); font:400 16px/1.4 'Inter Variable', Inter,system-ui,sans-serif; }
-/* Content frame: symmetric on the WHOLE window — sidebar included. The
-   frame breathes between 692px and 1520px so there is always equal space
-   either side of it; with the sidebar eating 244px left, its share of the
-   margin is subtracted (floored at the sidebar edge). Below 1180px the
-   sidebar becomes a top bar and the frame goes full width. */
 .main-content {
-  /* Fill the space beside the sidebar — no squeezed column — with a
-     generous cap: on ultra-wide windows the surplus splits evenly either
-     side of the frame, so the [sidebar + content] composition stays
-     balanced instead of stretching edge to edge. border-box keeps the cap
-     honest about the 28px paddings. */
   box-sizing: border-box;
   flex: 1 1 auto !important;
-  max-width: 1840px;
-  margin-left: auto;
-  margin-right: auto;
 }
 .global-search { position:relative; display:flex; align-items:center; flex:1 1 auto; width:auto; min-width:0; max-width:760px; height:42px; color:var(--tx2); }
 .global-search > svg { position:absolute; left:13px; pointer-events:none; }

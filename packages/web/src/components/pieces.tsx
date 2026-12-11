@@ -152,7 +152,7 @@ export function Note({ children, tone = "info", label }: { children: ReactNode; 
       }}
     >
       <span aria-hidden="true" style={{ color, font: `700 14px/1.55 ${sans}` }}>{tone === "info" ? "i" : "!"}</span>
-      <span>
+      <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
         {label && <b style={{ color, fontWeight: 600 }}>{label} </b>}
         {children}
       </span>
@@ -168,10 +168,14 @@ export function Hash({ value, to, head = 10, tail = 8, monoFont = true, title }:
 }) {
   const { copied, copy } = useCopy();
   if (!value) return <span style={dim}>—</span>;
-  const text = middle(value, head, tail);
+  const short = middle(value, head, tail);
+  const text = short === value ? value : <>
+    <span className="hash-short">{short}</span>
+    <span className="hash-fluid"><span>{value.slice(0, -tail)}</span><span>{value.slice(-tail)}</span></span>
+  </>;
   const style: CSSProperties = { font: monoFont ? `500 13px/1.45 ${mono}` : `500 13px/1.45 ${sans}`, textDecoration: "none", overflowWrap: "anywhere" };
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 2, maxWidth: "100%", verticalAlign: "middle" }}>
+    <span className="hash-value" style={{ display: "inline-flex", alignItems: "center", gap: 2, maxWidth: "100%", verticalAlign: "middle" }}>
       {to ? <a href={to} title={title ?? value} style={{ ...style, color: "var(--brand)" }}>{text}</a> : <span title={title ?? value} style={{ ...style, color: TX2 }}>{text}</span>}
       <CopyButton value={value} copied={copied === value} onCopy={copy} size={18} />
     </span>
