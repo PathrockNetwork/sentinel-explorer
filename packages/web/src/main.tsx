@@ -12,6 +12,7 @@ import "./theme.css";
 import "./sidebar.css";
 import "./responsive.css";
 import "./network-theme.css";
+import "./record-layout.css";
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

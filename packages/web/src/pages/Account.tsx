@@ -6,7 +6,7 @@
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TX2, TX3 } from "../components/ui";
-import { Addr, DetailHeader, Flop, Hash, Height, Kv, Note, Status, Tile, th, td, tdMono, tdNum, tileGrid, thNum } from "../components/pieces";
+import { Addr, DetailHeader, Flop, Hash, Height, Kv, Note, Status, Tile, th, td, tdMono, tdNum, thNum } from "../components/pieces";
 import { getAccountActivity, getAccountBalance, getExtrinsics, getTransfers, type Extrinsic, type Transfer } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -42,7 +42,7 @@ function AccountProfile({ address, live }: { address: string; live: boolean }) {
 
       {balance.error && <div role="status" className="account-notice">Finalized balance is temporarily unavailable. <button onClick={balance.reload}>Retry balance</button></div>}
       {!a.indexed && !balance.data?.exists && <Note>No indexed activity was found for this address.</Note>}
-      <div style={tileGrid}>
+      <div className="record-metrics">
         <Tile label="Free balance" value={compactFlop(chainBalance?.free_planck)} hint={balanceHint} />
         <Tile label="Reserved" value={compactFlop(chainBalance?.reserved_planck)} hint="reserved by the runtime" />
         <Tile label="Nonce" value={int(chainBalance?.nonce)} hint="account index" />
@@ -88,7 +88,7 @@ function AccountProfile({ address, live }: { address: string; live: boolean }) {
         )}
       </Section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(320px,100%), 1fr))", gap: 16 }}>
+      <div className="record-columns">
         <Section title="Transfers (raw window)">
           <Kv items={[
             { k: "Sent", v: `${int(a.transfers.sent)} transfers · ${compactFlop(a.transfers.sent_planck)}` },

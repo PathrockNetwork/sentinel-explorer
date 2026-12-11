@@ -11,7 +11,7 @@ import { flop } from "../lib";
 import "./miners-list.css";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, DetailHeader, Flop, Hash, Kv, ModelRef, Note, Status, Tabs, Tile, When, WINDOW_OPTIONS, YesNo, th, thNum, td, tdMono, tdNum, tileGrid, type WindowHours, Json } from "../components/pieces";
+import { Addr, DetailHeader, Flop, Hash, Kv, ModelRef, Note, Status, Tabs, Tile, When, WINDOW_OPTIONS, YesNo, th, thNum, td, tdMono, tdNum, type WindowHours, Json } from "../components/pieces";
 import { getProvider, getProviders, type Provider, type ProviderDetail, type ProviderList } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -138,13 +138,13 @@ function MinerProfile({ address }: { address: string }) {
   const t = d.indexed_total;
   const cap = (p.hardware.benchmark_cap ?? null) as Record<string, unknown> | null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="record-page record-stack">
       <DetailHeader back={{ to: href("miners"), label: "Back to miners" }} title="Miner" id={address}>
         <Populations populations={pop} />
         {p.blacklisted && <Status s="blacklisted" />}
       </DetailHeader>
       <div style={{ display: "flex", justifyContent: "flex-end" }}><Tabs value={hours} onChange={(v) => { window.location.hash = href("miners", address) + (v === "24" ? "" : `?hours=${v}`); }} options={WINDOW_OPTIONS.map((o) => ({ ...o }))} /></div>
-      <div style={tileGrid}>
+      <div className="record-metrics">
         <Tile label="Paid" value={compactFlop(w.payment_planck as string)} definition="compute_revenue@1" hint={`settlement payments · last ${windowLabel(Number(hours))}`} />
         <Tile label="Sessions settled" value={int(w.channels_settled as number)} definition="channels_settled@1" hint={`of ${int(w.channels_opened as number)} opened`} />
         <Tile label="Refunded to payers" value={compactFlop(w.refund_planck as string)} definition="refunded@1" hint={`${int(w.channels_refunded as number)} refunded channels`} />

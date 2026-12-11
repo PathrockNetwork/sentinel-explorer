@@ -8,7 +8,7 @@ import { useState } from "react";
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TimeSeriesChart } from "../components/ui";
-import { Note, Status, Tabs, Tile, When, th, thNum, td, tdMono, tdNum, tileGrid } from "../components/pieces";
+import { Note, Status, Tabs, Tile, When, th, thNum, td, tdMono, tdNum } from "../components/pieces";
 import { getObservatory, getObservatoryHistory, type Observatory as ObservatoryData } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -28,7 +28,7 @@ export function Observatory({ live }: { live: boolean }) {
   const down = d?.endpoints.filter((e) => e.status === "down") ?? [];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={tileGrid}>
+      <div className="record-metrics">
         <Tile label="Services up" value={int(d?.endpoints.filter((e) => e.status === "up").length)} hint={`of ${int(d?.endpoints.length)} tracked · ${down.length} down`} tone={down.length ? "bad" : undefined} />
         <Tile label="Open incidents" value={int(d?.open_incidents.length)} tone={(d?.open_incidents.length ?? 0) > 0 ? "warn" : undefined} />
         <Tile label="Indexer lag" value={ix?.lag === null || ix?.lag === undefined ? "—" : `${int(ix.lag)} blocks`} tone={(ix?.lag ?? 0) > 10 ? "warn" : undefined} hint={`head ${int(ix?.head)} · finalized ${int(ix?.chain_finalized)}`} />
@@ -62,14 +62,14 @@ export function Observatory({ live }: { live: boolean }) {
             <thead><tr><th style={th}>Service</th><th style={th}>What is measured</th><th style={th}>Status</th><th style={thNum}>Probes</th><th style={thNum}>Uptime</th><th style={thNum}>Latency avg / p95</th><th style={th}>Last probe</th></tr></thead>
             <tbody>
               {d?.endpoints.map((e) => (
-                <tr key={e.id} onClick={() => setSelected(selected === e.id ? null : e.id)} style={{ cursor: "pointer" }} title="Select to see probe history">
+                <tr key={e.id}>
                   <td style={td}><a href={href("endpoints")} style={{ color: "var(--tx)", textDecoration: "none", fontWeight: 600 }}>{e.label}</a><div style={{ font: "400 12px/1.4 sans-serif", color: "var(--tx3)" }}>{e.kind_label}</div></td>
                   <td style={{ ...td, font: `400 12.5px/1.45 ui-monospace, monospace`, color: "var(--tx2)" }}>{e.method}</td>
                   <td style={td}><Status s={e.status} /></td>
                   <td style={tdNum}>{e.probes > 0 ? `${int(e.ok)} / ${int(e.probes)}` : "—"}</td>
                   <td style={tdNum}>{e.uptime_pct === null ? <span style={{ color: "var(--tx3)" }}>no probes</span> : `${e.uptime_pct}%`}</td>
                   <td style={tdNum}>{e.avg_latency_ms === null ? "—" : `${int(e.avg_latency_ms)} / ${e.p95_latency_ms === null ? "—" : int(e.p95_latency_ms)} ms`}</td>
-                  <td style={td}><When iso={e.last_probe} /></td>
+                  <td style={td}><button type="button" className="probe-history-button" aria-label={"Probe history for " + e.label} aria-expanded={selected === e.id} onClick={() => setSelected(selected === e.id ? null : e.id)}><When iso={e.last_probe}/> ▾</button></td>
                 </tr>
               ))}
             </tbody>
@@ -82,7 +82,7 @@ export function Observatory({ live }: { live: boolean }) {
         </div>
       </Section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div className="record-columns">
         <Section title="Collectors" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>what keeps the data fresh</span>}>
           {d && d.collectors.length === 0 ? (
             <EmptyState title="No collector has run yet" text="" dashed />

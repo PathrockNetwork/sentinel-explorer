@@ -32,7 +32,7 @@ function ReportsList({ live }: { live: boolean }) {
       ) : (
         <div style={{ display: "flex", flexDirection: "column" }}>
           {reports.map((r: Report) => (
-            <a key={r.id} href={href("reports", r.id)} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "16px", borderBottom: "1px solid var(--line)", textDecoration: "none" }}>
+            <a key={r.id} href={href("reports", r.id)} className="report-entry">
               <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 <span className={`chip ${r.kind === "deterministic" ? "chip-brand" : "chip-muted"}`}>{r.kind}</span>
                 <Status s={r.status} />
@@ -98,7 +98,7 @@ function ReportDetail({ reportId }: { reportId: number }) {
           </ResponsiveTable>
         )}
       </Section>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
+      <div className="record-columns">
         <Section title="Affected entities">
           {(r.entities?.length ?? 0) === 0 ? (
             <EmptyState title="None recorded" text="" dashed />

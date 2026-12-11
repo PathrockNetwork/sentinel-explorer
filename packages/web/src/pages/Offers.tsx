@@ -6,7 +6,7 @@
 import { OffersList } from "./OffersList";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, DetailHeader, Flop, Hash, Json, Kv, ModelRef, Note, Status, Tile, th, td, tdMono, tileGrid, Height } from "../components/pieces";
+import { Addr, DetailHeader, Flop, Hash, Json, Kv, ModelRef, Note, Status, Tile, th, td, tdMono, Height } from "../components/pieces";
 import { getOffer, type OfferDetail as OfferDetailType } from "../api";
 import { useLoad } from "../useLoad";
 import { href, useRoute } from "../useRoute";
@@ -26,9 +26,9 @@ function OfferDetail({ offerKey }: { offerKey: string }) {
   if (!d) return <Section><EmptyState title="Loading…" text="" /></Section>;
   const o = d.offer;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="record-page record-stack">
       <DetailHeader back={{ to: href("offers"), label: "Back to the compute market" }} title="Signed offer" id={o.offer_key}><Status s={o.state} /></DetailHeader>
-      <div style={tileGrid}>
+      <div className="record-metrics">
         <Tile label="Miner signature" value={d.verification.miner_signature} tone={o.signature_valid === false ? "bad" : undefined} hint={o.signature_method ?? "not verified"} />
         <Tile label="Buyer acceptance" value={d.verification.acceptance} hint={o.acceptance_valid === null ? "only readable from an on-chain open" : undefined} />
         <Tile label="Channels opened" value={int(o.uses_accepted)} hint={`${int(o.uses_failed)} failed opens`} />

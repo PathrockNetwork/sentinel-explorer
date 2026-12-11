@@ -209,7 +209,7 @@ export function Section({
             alignItems: "center",
             justifyContent: "space-between",
             gap: 10,
-            padding: "14px 16px 12px",
+            padding: "var(--record-heading-padding, 14px 16px 12px)",
             borderBottom: "1px solid var(--line)",
           }}
         >
@@ -234,7 +234,7 @@ export function EmptyState({
   return (
     <div
       style={{
-        padding: dashed ? "48px 24px" : "64px 24px",
+        padding: dashed ? "var(--record-empty-padding, 48px 24px)" : "var(--record-empty-padding, 64px 24px)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",

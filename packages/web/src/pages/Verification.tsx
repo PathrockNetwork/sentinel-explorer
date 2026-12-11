@@ -4,7 +4,7 @@
  */
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section } from "../components/ui";
-import { Addr, DetailHeader, Evidence, Flop, Json, Note, Status, Tile, th, thNum, td, tdMono, tdNum, tileGrid } from "../components/pieces";
+import { Addr, DetailHeader, Evidence, Flop, Json, Note, Status, Tile, th, thNum, td, tdMono, tdNum } from "../components/pieces";
 import { getDispute, getDisputes, getSlashing, type Dispute } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -28,11 +28,11 @@ function VerificationOverview({ live }: { live: boolean }) {
   const slash = slashing.data;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={tileGrid}>
-        <Tile label="Disputes opened" value={int((counts.open ?? 0) + (counts.dismissed ?? 0) + (counts.fraud_upheld ?? 0))} hint="bonded challenges, all time indexed" />
-        <Tile label="Open" value={int(counts.open)} hint="awaiting resolution on chain" />
-        <Tile label="Fraud upheld" value={int(counts.fraud_upheld)} tone={(counts.fraud_upheld ?? 0) > 0 ? "bad" : undefined} hint="the runtime upheld the challenge" />
-        <Tile label="Dismissed" value={int(counts.dismissed)} />
+      <div className="record-metrics">
+        <Tile label="Disputes opened" value={int(d ? Object.values(counts).reduce((sum, n) => sum + n, 0) : null)} hint="bonded challenges, all time indexed" />
+        <Tile label="Open" value={int(d ? counts.open ?? 0 : null)} hint="awaiting resolution on chain" />
+        <Tile label="Fraud upheld" value={int(d ? counts.fraud_upheld ?? 0 : null)} tone={(counts.fraud_upheld ?? 0) > 0 ? "bad" : undefined} hint="the runtime upheld the challenge" />
+        <Tile label="Dismissed" value={int(d ? counts.dismissed ?? 0 : null)} />
       </div>
       <Section title="Disputes">
         {disputes.error ? (
@@ -58,11 +58,11 @@ function VerificationOverview({ live }: { live: boolean }) {
         <div style={{ padding: "12px 16px 16px" }}><Note>{d?.note}</Note></div>
       </Section>
       <Section title="Slashing" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>across scopes · all time indexed</span>}>
-        {slash && slash.records.length === 0 ? (
+        {slashing.error ? <EmptyState title="Slashing unavailable" text={slashing.error}/> : slash && slash.records.length === 0 ? (
           <EmptyState title="No slashing recorded" text="No slash event has been indexed. An empty table here is an observation about the indexed range." dashed />
         ) : (
           <>
-            <div style={{ ...tileGrid, padding: 16 }}>
+            <div className="record-metrics record-inset">
               {Object.entries(slash?.summary ?? {}).map(([scope, s]) => <Tile key={scope} label={SCOPE_LABEL[scope] ?? scope} value={compactFlop((s as { planck: string }).planck)} hint={`${int((s as { records: number }).records)} records · ${int((s as { subjects: number }).subjects)} subjects`} />)}
             </div>
             <ResponsiveTable primaryColumn={1}>

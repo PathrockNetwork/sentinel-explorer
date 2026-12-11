@@ -30,7 +30,7 @@ export function Accounts({ live }: { live: boolean }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <Section className="account-directory" title="Signing accounts" aside={<div className="account-tools">
         <form className="account-search" onSubmit={event => { event.preventDefault(); setQuery(draft); }}>
           <input type="search" pattern="5[1-9A-HJ-NP-Za-km-z]{1,47}" title="Enter at least two characters of a FLOP SS58 address, starting with 5."
             aria-label="Search by SS58 address prefix" placeholder="Search by SS58 address prefix…" value={draft} spellCheck={false}
@@ -48,8 +48,7 @@ export function Accounts({ live }: { live: boolean }) {
         <span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)", marginLeft: "auto" }}>
           {d ? `${int(d.total)} signing keys in the raw window` : ""}
         </span>
-      </div>
-      <Section title="Accounts" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>busiest first · raw window</span>}>
+      </div>}>
         {page.error ? (
           <div className="account-notice" role="alert">Accounts unavailable. {page.error} <button onClick={page.refresh}>Retry</button></div>
         ) : !d ? (

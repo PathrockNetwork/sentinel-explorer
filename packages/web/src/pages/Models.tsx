@@ -11,7 +11,7 @@ import "../components/compute-ledger.css";
 import "./models-list.css";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { EmptyState, Section, TimeSeriesChart } from "../components/ui";
-import { Addr, DetailHeader, Flop, Hash, Json, Kv, Note, Status, Tabs, Tile, WINDOW_OPTIONS, th, thNum, td, tdNum, tileGrid, type WindowHours, When } from "../components/pieces";
+import { Addr, DetailHeader, Flop, Hash, Json, Kv, Note, Status, Tabs, Tile, WINDOW_OPTIONS, th, thNum, td, tdNum, type WindowHours, When } from "../components/pieces";
 import { getModel, getModels, type Model, type ModelDetail as ModelDetailType } from "../api";
 import { useLive } from "../useLive";
 import { useLoad } from "../useLoad";
@@ -137,13 +137,13 @@ function ModelDetail({ modelHash }: { modelHash: string }) {
   const times = series.map((p) => new Date(p.hour).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
   const root = (m.supported_precisions ?? null) as Record<string, unknown> | string[] | null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="record-page record-stack">
       <DetailHeader back={{ to: href("models"), label: "Back to models" }} title={m.registry_name ?? d.gateway?.id ?? "Model"} id={m.model_hash}>
         {m.registry_status ? <Status s={m.registry_status} /> : <span className="chip chip-muted">not in registry</span>}
         {d.gateway && <span className="chip chip-brand">gateway</span>}
       </DetailHeader>
       <div style={{ display: "flex", justifyContent: "flex-end" }}><Tabs value={hours} onChange={(v) => { window.location.hash = href("models", m.model_hash) + (v === "24" ? "" : `?hours=${v}`); }} options={WINDOW_OPTIONS.map((o) => ({ ...o }))} /></div>
-      <div style={tileGrid}>
+      <div className="record-metrics">
         <Tile label="Sessions" value={int(x.channels_opened as number)} definition="channels_opened@1" hint={`with ${int(x.payers as number)} paying keys · ${int(x.miners as number)} miners (hourly sums)`} />
         <Tile label="Settled" value={int(x.channels_settled as number)} definition="channels_settled@1" hint={`${int(x.channels_refunded as number)} refunded`} />
         <Tile label="Paid" value={<><Flop planck={x.payment_planck as string} /></>} definition="compute_revenue@1" hint={`settlements in the last ${windowLabel(Number(hours))}`} />
@@ -159,7 +159,7 @@ function ModelDetail({ modelHash }: { modelHash: string }) {
           )}
         </div>
       </Section>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+      <div className="record-columns">
         <Section title="Registry record" aside={<span style={{ font: "400 12px/1 sans-serif", color: "var(--tx3)" }}>as recorded on chain</span>}>
           <Kv items={[
             { k: "Version", v: m.registry_version ?? "—" },

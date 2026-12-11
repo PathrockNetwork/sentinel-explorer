@@ -27,7 +27,7 @@ function ExtrinsicDetail({ height, index }: { height: string; index: string }) {
   if (!d) return <Section><EmptyState title="Loading…" text="" /></Section>;
   const e = d.extrinsic;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="record-page record-stack">
       <DetailHeader back={{ to: href("extrinsics"), label: "Back to extrinsics" }} title={`Extrinsic ${int(e.height)}:${e.ext_index}`} id={e.block_hash} idTo={href("blocks", e.height)} >
         {e.success === null ? <span style={{ color: "var(--tx3)" }}>outcome unknown</span> : e.success ? <Status s="success" label="success" /> : <Status s="failed" label="failed" />}
       </DetailHeader>

@@ -22,7 +22,7 @@ import { Rewards, Vouchers } from "./pages/Economy";
 import { Verification } from "./pages/Verification";
 import { Observatory } from "./pages/Observatory";
 import { Reports } from "./pages/Reports";
-import { ExplorerIcon, FlopWordmark } from "./components/ExplorerBrand";
+import { ExplorerIcon, FlopWordmark, type ExplorerIconName } from "./components/ExplorerBrand";
 import { ApiDocs } from "./pages/ApiDocs";
 import { Settings } from "./pages/Settings";
 import { DirectRpc } from "./pages/DirectRpc";
@@ -63,6 +63,12 @@ const TITLES: Record<PageId, string> = {
   account: "Account",
 };
 
+const RECORD_PAGES = new Set<PageId>(["accounts", "account", "rewards", "vouchers", "observatory", "verification", "reports"]);
+
+const HEADING_ICONS: Partial<Record<PageId, ExplorerIconName>> = {
+  models: "block", sessions: "layers", settlements: "transfer", validators: "shield", agents: "user",
+};
+
 const SUBTITLES: Record<PageId, string> = {
   overview: "Key stats, latest finalized blocks and extrinsics, and compute health for the FLOP network — decentralized compute for AI agents.",
   blocks: "Finalized blocks with their decoded extrinsics and events.",
@@ -76,7 +82,7 @@ const SUBTITLES: Record<PageId, string> = {
   settlements: "Every value movement with its meaning. Only payments to miners are compute revenue.",
   accounts: "Signing keys observed in the raw window — not a count of agents.",
   validators: "The staking registry and the consensus set, as read from chain storage.",
-  agents: "The on-chain agent identity registry: declared identities, not proof of autonomy.",
+  agents: "Declared on-chain identities, their owners and recorded activity.",
   rewards: "Block rewards, staking distributions and subsidies as recorded on chain.",
   vouchers: "Observed issuance of the campaign's instruments. A record, not an eligibility decision.",
   observatory: "Service health from our own probes, and what each source said, when.",
@@ -154,6 +160,7 @@ export default function App() {
     return () => media.removeEventListener("change", sync);
   }, []);
 
+  const headingIcon = HEADING_ICONS[page];
   const appliedTheme = theme === "system" ? systemTheme : theme;
 
   useEffect(() => {
@@ -264,7 +271,7 @@ export default function App() {
         <Sidebar page={page} go={go} mobileOpen={mobileNavOpen} onNavigate={closeNavigation} />
         {mobileNavOpen && <button className="mobile-nav-scrim" type="button" tabIndex={-1} aria-label="Close navigation" onClick={() => setMobileNavOpen(false)} />}
 
-        <main ref={mainRef} className="main-content" style={{ flex: 1, minWidth: 0, padding: "0 28px 12px", display: "flex", flexDirection: "column" }}>
+        <main ref={mainRef} className={RECORD_PAGES.has(page) ? "main-content record-page" : "main-content"} style={{ flex: 1, minWidth: 0, padding: "0 28px 12px", display: "flex", flexDirection: "column" }}>
           <header className="topbar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, padding: "20px 0 18px" }}>
             <div className="mobile-header-brand" aria-label="FLOP Explorer by Pathrock Network">
               <FlopWordmark />
@@ -313,8 +320,8 @@ export default function App() {
             <div>
               {page === "rpc" && <div className="direct-rpc-breadcrumb"><span>Home</span><b>›</b><strong>RPC Console</strong></div>}
               <span className="network-kicker">{chainName}</span>
-              {(page === "models" || page === "sessions" || page === "settlements") && <span className="compute-heading-icon" aria-hidden="true">
-                <ExplorerIcon name={page === "models" ? "block" : page === "sessions" ? "layers" : "transfer"}/>
+              {headingIcon && <span className="compute-heading-icon" aria-hidden="true">
+                <ExplorerIcon name={headingIcon}/>
               </span>}
               <h1>{TITLES[page]}<span className="heading-cursor" aria-hidden="true">_</span></h1>
               <span className="page-subtitle">{SUBTITLES[page]}</span>

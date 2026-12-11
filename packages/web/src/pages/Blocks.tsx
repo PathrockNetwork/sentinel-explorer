@@ -26,10 +26,10 @@ export function BlockDetail({ id }: { id: string }) {
   if (!d) return <Section><EmptyState title="Loading block…" text="" /></Section>;
   const b = d.block;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="record-page record-stack">
       <DetailHeader back={{ to: href("blocks"), label: "Back to blocks" }} title={`Block ${int(b.height)}`} id={b.hash} />
       <Section title="Header">
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "10px 24px", padding: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(230px,100%), 1fr))", gap: "8px 14px", padding: 12 }}>
           {[
             ["Hash", b.hash], ["Parent", b.parent_hash], ["State root", b.state_root], ["Extrinsics root", b.extrinsics_root],
           ].map(([k, v]) => (

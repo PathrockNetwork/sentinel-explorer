@@ -29,12 +29,12 @@ export function useCopy(): { copied: string | null; copy: (value: string) => voi
 // ── table cells ─────────────────────────────────────────────────────────────
 
 export const th: CSSProperties = {
-  position: "sticky", top: 0, zIndex: 1, textAlign: "left", padding: "10px 12px", whiteSpace: "nowrap",
+  position: "sticky", top: 0, zIndex: 1, textAlign: "left", padding: "var(--record-cell-padding, 10px 12px)", whiteSpace: "nowrap",
   font: `600 11px/1.2 ${sans}`, letterSpacing: ".05em", textTransform: "uppercase", color: TX3,
   background: "var(--panel2)", borderBottom: "1px solid var(--line)",
 };
 export const thNum: CSSProperties = { ...th, textAlign: "right" };
-export const td: CSSProperties = { padding: "10px 12px", borderBottom: "1px solid var(--line)", font: `400 13px/1.45 ${sans}`, color: TX, verticalAlign: "top" };
+export const td: CSSProperties = { padding: "var(--record-cell-padding, 10px 12px)", borderBottom: "1px solid var(--line)", font: `400 13px/1.45 ${sans}`, color: TX, verticalAlign: "top" };
 export const tdMono: CSSProperties = { ...td, font: `400 12.5px/1.45 ${mono}` };
 export const tdNum: CSSProperties = { ...td, font: `500 13px/1.45 ${mono}`, textAlign: "right", whiteSpace: "nowrap" };
 export const dim: CSSProperties = { color: TX3 };
@@ -93,8 +93,8 @@ export function Tile({ label, value, hint, definition, tone, title }: {
     <div
       title={tooltip}
       style={{
-        padding: "14px 16px", background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 12, boxShadow: "var(--shadow)",
-        display: "flex", flexDirection: "column", gap: 6, minWidth: 0,
+        padding: "var(--record-tile-padding, 14px 16px)", background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 12, boxShadow: "var(--shadow)",
+        display: "flex", flexDirection: "column", gap: "var(--record-tile-gap, 6px)", minWidth: 0,
       }}
     >
       <span style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", font: `600 12px/1.3 ${sans}`, letterSpacing: ".06em", textTransform: "uppercase", color: TX3 }}>
@@ -108,7 +108,7 @@ export function Tile({ label, value, hint, definition, tone, title }: {
           </span>
         )}
       </span>
-      <span style={{ font: `600 ${long ? 17 : 24}px/1.15 ${mono}`, color: tone === "warn" ? "var(--warn)" : tone === "bad" ? "var(--bad)" : tone === "brand" ? "var(--brand)" : TX, overflowWrap: "anywhere" }}>
+      <span style={{ font: `600 var(--record-value-size, ${long ? 17 : 24}px)/1.15 ${mono}`, color: tone === "warn" ? "var(--warn)" : tone === "bad" ? "var(--bad)" : tone === "brand" ? "var(--brand)" : TX, overflowWrap: "anywhere" }}>
         {value}
       </span>
       {hint && <span style={{ font: `400 12px/1.45 ${sans}`, color: TX3 }}>{hint}</span>}
@@ -127,7 +127,7 @@ export const Flop = ({ planck, maxFraction = 4 }: { planck: string | null | unde
 /** A label/value list for detail headers. */
 export function Kv({ items }: { items: { k: string; v: ReactNode; title?: string }[] }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "12px 24px", padding: 16 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(var(--record-fact-width,230px),100%), 1fr))", gap: "var(--record-fact-gap, 12px 24px)", padding: "var(--record-fact-padding, 16px)" }}>
       {items.map((it) => (
         <div key={it.k} style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <span style={{ font: `600 11px/1.3 ${sans}`, letterSpacing: ".06em", textTransform: "uppercase", color: TX3 }}>{it.k}</span>
