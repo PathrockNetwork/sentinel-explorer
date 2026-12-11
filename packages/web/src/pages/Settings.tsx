@@ -122,7 +122,7 @@ export function Settings({ d, theme, onTheme }: { d: Dashboard; theme: Theme; on
       <div className="ste-security-row"><Icon name="shield" /><strong>CORS</strong><p>The explorer API serves same-origin browser requests.</p><Badge tone="warn">Same origin</Badge></div>
       <div className="ste-security-row"><Icon name="wifi" /><strong>Browser RPC</strong><p>The RPC Console posts straight to the endpoint; {configured.filter(isPublicRpc).length} configured public gateways allow it.</p><Badge tone="ok">Direct</Badge></div>
       <div className="ste-security-row"><Icon name="file" /><strong>Public configuration</strong><p>The /api/v1/config response; credentials in RPC URLs are redacted.</p>{publicConfig && <Copy value={publicConfig} label="Copy JSON" />}</div>
-      <pre className="ste-config-code"><code>{publicConfig || "Loading configuration…"}</code></pre>
+      <details className="record-disclosure"><summary>View public configuration JSON</summary><pre className="ste-config-code"><code>{publicConfig || "Loading configuration…"}</code></pre></details>
     </Panel>
     <Panel name="gear" title="Indexer Settings" description="Configuration for the block indexer and data pipeline.">
       <div>{indexer.map(item => <div className="ste-indexer-row" key={item.title}><Icon name={item.icon} /><div><strong>{item.title}</strong><small>{item.note}</small></div><span className="ste-indexer-value"><code>{item.value}</code>{item.extra}</span></div>)}</div>{!cfg && pending("Loading indexer configuration…")}

@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Dashboard } from "../useDashboard";
 import { getBlocks, getChannels, getModels, getOffers, getReports } from "../api";
-import { API_BASE, API_CATEGORIES, API_ENDPOINTS, apiCurl, apiPreview, apiRequestPath, filterApiEndpoints, type ApiEndpoint } from "../apiReference";
+import { API_BASE, API_CATEGORIES, API_ENDPOINTS, apiCurl, apiRequestPath, filterApiEndpoints, type ApiEndpoint } from "../apiReference";
 import "./api-reference.css";
 
 const CATEGORY_ICONS = ["⌂", "▤", "◦", "◇", "▢", "§", "◎", "♧", "∿", "✦", "⟳", "⚙"];
@@ -42,11 +42,14 @@ const placeholderFor = (name: string) =>
 
 function EndpointCard({ endpoint: e, origin, samples }: { endpoint: ApiEndpoint; origin: string; samples: Samples }) {
   const [expanded, setExpanded] = useState(false);
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries((e.parameters ?? []).map((p) => [p.name, p.default || (p.location === "path" || p.required ? sampleFor(e, p.name, samples) ?? "" : "")])));
+  const [edits, setValues] = useState<Record<string, string>>({});
+  const defaults = Object.fromEntries((e.parameters ?? []).map(p => [p.name,
+    p.default || (p.location === "path" || p.required ? sampleFor(e, p.name, samples) ?? "" : "")]));
+  const values = { ...defaults, ...edits };
   const [sample, setSample] = useState<Sample | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const controller = useRef<AbortController | null>(null), generation = useRef(0), initialized = useRef(false);
+  const controller = useRef<AbortController | null>(null), generation = useRef(0);
   const request = apiRequestPath(e, values);
   const body = sample?.text;
 
@@ -72,27 +75,20 @@ function EndpointCard({ endpoint: e, origin, samples }: { endpoint: ApiEndpoint;
     } finally { clearTimeout(timer); if (id === generation.current) setBusy(false); }
   }
 
-  // Endpoints without a path parameter show a live response as soon as their
-  // sample values are known; detail endpoints wait to be asked, so opening
-  // the page costs one request per list endpoint and nothing more.
-  const hasPathParam = (e.parameters ?? []).some((p) => p.location === "path");
-  const sampleKey = (e.parameters ?? []).map((p) => sampleFor(e, p.name, samples) ?? "").join("|");
-  useEffect(() => {
-    if (hasPathParam || initialized.current) return;
-    const initial = { ...values };
-    for (const p of e.parameters ?? []) if (!initial[p.name] && p.required) initial[p.name] = sampleFor(e, p.name, samples) ?? "";
-    if (apiRequestPath(e, initial).error) return;
-    initialized.current = true; setValues(initial); void run(initial);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sampleKey, hasPathParam]);
+  function toggleDetails() {
+    setExpanded(!expanded);
+    if (!expanded && !sample && !busy && !request.error && !e.parameters?.some(p => p.location === "path")) void run(values);
+  }
   useEffect(() => () => { generation.current++; controller.current?.abort(); }, []);
 
   return <article className={`are-endpoint ${expanded ? "expanded" : ""}`} id={`api-${e.id}`}>
     <div className="are-endpoint-summary">
-      <div className="are-endpoint-description"><div className="are-route"><span className={`are-method ${e.method.toLowerCase()}`}>{e.method}</span><h3>{e.path}</h3></div><p>{e.description}</p><p className="are-returns"><strong>Returns</strong> {e.response}</p><div className="are-tags">{e.tags.map(tag => <span key={tag}>{tag}</span>)}</div></div>
-      <div className="are-response-preview"><div className="are-response-toolbar"><span>{sample ? "Live response" : "Response preview"}{sample && <b className={sample.ok ? "ok" : "warn"}>{sample.status}</b>}</span><div>{body !== undefined && <CopyButton value={body} label="Copy JSON" />}<button type="button" className="are-try" disabled={busy} onClick={() => void run(values, true)}>{busy ? "Loading…" : "▷ Try request"}</button><button type="button" className="are-expand" aria-expanded={expanded} aria-controls={`api-detail-${e.id}`} aria-label={`${expanded ? "Collapse" : "Expand"} ${e.title}`} onClick={() => setExpanded(!expanded)}>{expanded ? "⌃" : "⌄"}</button></div></div>
-        {error ? <p className="are-error" role="alert">{error}</p> : body !== undefined ? <JsonCode text={apiPreview(body)} /> : <div className="are-preview-empty"><Icon type="code" /><span>{busy ? "Fetching a live response…" : "Try the request to load a live response from this deployment."}</span></div>}
-        {sample && <div className="are-sample-meta">{sample.ms} ms · {sample.at.toLocaleTimeString("en-GB", { timeZone: "UTC" })} UTC · response snapshot</div>}
+      <div className="are-endpoint-description"><div className="are-route"><span className={`are-method ${e.method.toLowerCase()}`}>{e.method}</span><h3>{e.path}</h3></div>
+        {expanded ? <><p>{e.description}</p><p className="are-returns"><strong>Returns</strong> {e.response}</p><div className="are-tags">{e.tags.map(tag => <span key={tag}>{tag}</span>)}</div></> : <p>{e.title}</p>}
+      </div>
+      <div className="are-card-actions">
+        <button type="button" className="are-try" disabled={busy} onClick={() => void run(values, true)}>{busy ? "Loading…" : "▷ Try request"}</button>
+        <button type="button" className="are-expand" aria-expanded={expanded} aria-controls={expanded ? `api-detail-${e.id}` : undefined} aria-label={`${expanded ? "Collapse" : "Expand"} ${e.title}`} onClick={toggleDetails}>{expanded ? "⌃" : "⌄"}</button>
       </div>
     </div>
     {expanded && <div className="are-detail" id={`api-detail-${e.id}`}>
@@ -102,7 +98,7 @@ function EndpointCard({ endpoint: e, origin, samples }: { endpoint: ApiEndpoint;
       </form>
       <div className="are-curl"><div><h4>cURL</h4>{request.path && <CopyButton value={apiCurl(origin, request.path)} label="Copy cURL" />}</div>{request.path ? <pre><code>{apiCurl(origin, request.path)}</code></pre> : <p>Complete valid parameters to generate a cURL command.</p>}</div>
       </div>
-      <div className="are-full-response"><div className="are-full-heading"><h4>Response</h4>{sample && <span className={sample.ok ? "ok" : "warn"}>HTTP {sample.status} · {sample.ms} ms</span>}</div>{sample && <p className="are-executed">GET {sample.path}</p>}{body !== undefined ? <><JsonCode text={body.slice(0, 100000)} />{body.length > 100000 && <p className="are-truncated">Display limited to 100,000 characters. Copy JSON includes the full response.</p>}</> : <p>Send a request to inspect its response here.</p>}</div>
+      <div className="are-full-response"><div className="are-full-heading"><h4>Response</h4>{body !== undefined && <CopyButton value={body} label="Copy JSON"/>}{sample && <span className={sample.ok ? "ok" : "warn"}>HTTP {sample.status} · {sample.ms} ms</span>}</div>{sample && <p className="are-executed">GET {sample.path} · {sample.at.toLocaleTimeString("en-GB", { timeZone: "UTC" })} UTC</p>}{error && <p className="are-error" role="alert">{error}</p>}{body !== undefined ? <><JsonCode text={body.slice(0, 100000)} />{body.length > 100000 && <p className="are-truncated">Display limited to 100,000 characters. Copy JSON includes the full response.</p>}</> : <p>Send a request to inspect its response here.</p>}</div>
     </div>}
   </article>;
 }
@@ -132,9 +128,12 @@ export function ApiDocs({ d }: { d: Dashboard }) {
   }, [d.net?.indexed_head]);
   const windowHours = d.config?.indexer.raw_window_hours;
   return <div className="are-page">
-    <section className="are-intro"><div className="are-intro-copy"><span className="are-emblem"><Icon type="layers" /></span><div><h2>Access indexed FLOP testnet data.</h2><p>Read API for finalized blocks, extrinsics, events, accounts, signed offers, sessions, settlements and intelligence on {d.config?.chain.name ?? "FLOP Testnet"}. Same-origin, read-only JSON; every metric names its definition.</p></div></div><div className="are-base"><span>Base URL</span><div><code>{origin}{API_BASE}</code><CopyButton value={origin + API_BASE} label="Copy" className="are-primary" /></div></div></section>
+    <section className="are-intro"><div className="are-intro-copy"><span className="are-emblem"><Icon type="layers" /></span><div><h2>Explorer REST API</h2><p>Finalized chain and compute data for {d.config?.chain.name ?? "FLOP Testnet"}.</p></div></div><div className="are-base"><span>Base URL</span><div><code>{origin}{API_BASE}</code><CopyButton value={origin + API_BASE} label="Copy" className="are-primary" /></div></div></section>
+    <label className="are-category-select">Category <select value={search ? "" : category} onChange={event => { setCategory(event.target.value); setSearch(""); }}>
+      {search && <option value="" disabled>Search results</option>}{API_CATEGORIES.map(tab => <option key={tab}>{tab}</option>)}
+    </select></label>
     <nav className="are-tabs" aria-label="API categories">{API_CATEGORIES.map((tab, i) => <button key={tab} type="button" className={category === tab && !search ? "active" : ""} aria-pressed={category === tab && !search} onClick={() => { setCategory(tab); setSearch(""); }}><span aria-hidden="true">{CATEGORY_ICONS[i] ?? "•"}</span>{tab}</button>)}</nav>
-    <section className="are-features" aria-label="API usage"><div><Icon type="lock" /><span><strong>No authentication</strong><small>Every endpoint is a public GET. Summaries use brief server caching; account balances are read live at the finalized head.</small></span></div><div><Icon type="file" /><span><strong>JSON, planck strings</strong><small>Amounts are decimal planck strings (1 FLOP = 10^18 planck). Times are ISO 8601 UTC. Metrics carry a <code>key@version</code> definition.</small></span></div><div><Icon type="pulse" /><span><strong>{windowHours === undefined ? "" : windowHours <= 0 ? "Full raw history" : `Raw window ${windowHours} h · history kept`}</strong><small>Only finalized blocks are indexed. Sessions, settlements, offers and rewards are kept forever; raw extrinsics and events are a rolling window.</small></span></div></section>
+    <details className="record-disclosure"><summary>API usage and data coverage</summary><section className="are-features" aria-label="API usage"><div><Icon type="lock" /><span><strong>No authentication</strong><small>Every endpoint is a public GET. Summaries use brief server caching; account balances are read live at the finalized head.</small></span></div><div><Icon type="file" /><span><strong>JSON, planck strings</strong><small>Amounts are decimal planck strings (1 FLOP = 10^18 planck). Times are ISO 8601 UTC. Metrics carry a <code>key@version</code> definition.</small></span></div><div><Icon type="pulse" /><span><strong>{windowHours === undefined ? "" : windowHours <= 0 ? "Full raw history" : `Raw window ${windowHours} h · history kept`}</strong><small>Only finalized blocks are indexed. Sessions, settlements, offers and rewards are kept forever; raw extrinsics and events are a rolling window.</small></span></div></section></details>
     <section className="are-catalog" aria-label="Endpoint reference"><div className="are-catalog-heading"><div><h2>Endpoints <span>{endpoints.length}</span></h2><p>{search ? "Search results across all categories." : "Expand an endpoint for parameters, cURL, and a live response from this deployment."}</p></div><label className="are-search"><Icon type="search" /><input aria-label="Search API endpoints" placeholder="Search endpoints…" value={search} onChange={e => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear endpoint search" onClick={() => setSearch("")}>×</button>}</label></div>
       <div className="are-endpoints">{endpoints.map(endpoint => <EndpointCard key={endpoint.id} endpoint={endpoint} origin={origin} samples={samples} />)}{!endpoints.length && <div className="are-empty"><Icon type="search" /><h3>No matching endpoints</h3><p>Try a route, category, or keyword such as blocks.</p><button type="button" className="are-try" onClick={() => setSearch("")}>Clear search</button></div>}</div>
     </section>
