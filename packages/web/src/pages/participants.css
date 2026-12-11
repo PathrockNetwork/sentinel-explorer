@@ -1,0 +1,34 @@
+.agent-registry .block-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.registry .compute-filter { margin-left: auto; }
+.registry .compute-search { padding-right: 3px; }
+.registry .compute-search button { padding: 3px 7px; }
+.registry-id, .registry-badges { display: flex; align-items: center; gap: 5px; }
+.registry-badges { flex-wrap: wrap; }
+.registry-id > div { min-width: 0; }
+.registry-id strong { display: block; font: 650 13px/1.35 'Inter Variable',sans-serif; overflow-wrap: anywhere; }
+.registry-id > span, .registry-id > div > span { max-width: 100%; }
+.registry .registry-toggle { display: inline-grid; flex: none; place-items: center; padding: 4px; min-height: 27px; min-width: 27px; background: transparent; }
+.registry-toggle svg { width: 15px; height: 15px; transform: rotate(-90deg); }
+.registry-toggle[aria-expanded="true"] { color: var(--brand); }
+.registry-toggle[aria-expanded="true"] svg { transform: none; }
+.registry .activity-table .registry-detail td[data-wide] { text-align: left; background: var(--panel2); }
+.registry-detail dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(126px,100%),1fr)); gap: 6px 12px; margin: 3px 0; }
+.registry-detail dt { font: 500 11px/1.4 'Inter Variable',sans-serif; color: var(--tx2); }
+.registry-detail dd { margin: 3px 0 0; }
+@media (min-width:851px) {
+  .registry .validator-table th:first-child { width: 28%; }
+  .registry .validator-table th:nth-child(2) { width: 23%; }
+  .registry .validator-table th:nth-child(3) { width: 24%; }
+  .registry .agent-table th:first-child { width: 28%; }
+  .registry .agent-table th:nth-child(3) { width: 23%; }
+}
+@media (max-width:850px), (min-width:921px) and (max-width:1130px) {
+  .registry .block-ledger-table .registry-detail td[data-wide] { grid-column: 1/-1; justify-self: stretch; }
+  .registry .registry-detail td[data-wide]::before { display:none; }
+  .registry .registry-toggle { min-width: 34px; min-height: 34px; }
+}
+@media (max-width:630px) {
+  .registry .block-ledger-heading h2 { flex: 1 1 auto; }
+  .registry .compute-filter { margin:0; }
+  .registry .compute-search { order: 1; flex: 1 1 100%; max-width: none; }
+}
